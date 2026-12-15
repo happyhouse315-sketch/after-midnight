@@ -1,0 +1,31 @@
+# 게임 엔진(shared/)이나 서버 함수가 바뀌면: 테스트 → Edge Function 자동 배포
+# 필요한 Secrets:
+#   SUPABASE_ACCESS_TOKEN : supabase.com > 계정 > Access Tokens 에서 발급
+#   SUPABASE_PROJECT_REF  : 프로젝트 주소 https://<이 부분>.supabase.co
+name: Functions
+
+on:
+  push:
+    branches: [main]
+    paths: ['shared/**', 'supabase/functions/**', 'tests/**', 'scenarios/**']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test # 엔진·서버 로직 테스트가 실패하면 배포하지 않음
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm run functions:prepare
+      - run: supabase functions deploy game-action --use-api --project-ref "$PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
