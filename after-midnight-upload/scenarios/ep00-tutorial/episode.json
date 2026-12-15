@@ -1,0 +1,265 @@
+{
+  "$schema": "../../schema/episode.schema.json",
+  "specVersion": 1,
+  "meta": {
+    "id": "ep00-tutorial",
+    "title": "야간 당직",
+    "subtitle": "튜토리얼 · 규격 예시 에피소드",
+    "synopsis": "자정을 넘긴 경찰서. 지하 기록보관실에서 사건 파일 한 권이 사라졌다. 정전이 시작되기 전에 범인을 찾아야 한다.",
+    "estimatedMinutes": [10, 15],
+    "difficulty": 1,
+    "tags": ["튜토리얼", "경찰서"],
+    "contentWarnings": ["어둠", "갑작스러운 소리"],
+    "author": "AFTER MIDNIGHT",
+    "version": 1
+  },
+  "setup": {
+    "startLocation": "office",
+    "openingScene": "opening",
+    "initialFlags": { "power": true },
+    "initialEvidence": { "both": ["ev_duty_log"] },
+    "briefing": {
+      "both": "기록보관실에서 '1998 미제사건' 파일이 사라졌다. 오늘 밤 지하에 출입한 사람은 둘뿐이다.",
+      "p1": "[개인 정보] 당신은 경비원 박씨가 23시 40분에 순찰을 돌았다는 무전을 들었다.",
+      "p2": "[개인 정보] 당신은 청소부 윤씨가 퇴근 카드를 찍지 않은 것을 봤다."
+    }
+  },
+  "locations": [
+    {
+      "id": "office",
+      "name": "형사과 사무실",
+      "description": "형광등 하나가 불규칙하게 깜빡인다. 창밖으로 비가 쏟아진다.",
+      "background": "police_office",
+      "ambience": ["rain", "flicker"],
+      "exits": ["hallway"],
+      "objects": [
+        {
+          "id": "obj_desk",
+          "name": "당직 책상",
+          "sprite": "desk",
+          "pos": [30, 62],
+          "interactions": [
+            {
+              "id": "int_desk_search",
+              "label": "서랍을 연다",
+              "once": true,
+              "text": "서랍 안에 열쇠 꾸러미가 있다. 꼬리표에 '지하'라고 적혀 있다.",
+              "effects": [
+                { "type": "giveEvidence", "evidence": "ev_key", "to": "actor" },
+                { "type": "unlockLocation", "location": "archive" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hallway",
+      "name": "1층 복도",
+      "description": "젖은 발자국이 계단 쪽으로 이어진다.",
+      "background": "hallway",
+      "ambience": ["rain"],
+      "exits": ["office", "archive"],
+      "objects": [
+        {
+          "id": "obj_footprints",
+          "name": "젖은 발자국",
+          "sprite": "footprints",
+          "pos": [55, 80],
+          "interactions": [
+            {
+              "id": "int_footprints",
+              "label": "발자국을 살핀다",
+              "text": {
+                "p1": "작업화 자국이다. 밑창에 표백제 냄새가 묻어 있다.",
+                "p2": "보폭이 좁다. 무거운 것을 들고 걸은 듯하다."
+              },
+              "effects": [{ "type": "giveEvidence", "evidence": "ev_footprint", "to": "actor" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "name": "지하 기록보관실",
+      "description": "서가 사이로 곰팡내가 난다. 한쪽 선반이 비어 있다.",
+      "background": "archive",
+      "ambience": ["silence"],
+      "locked": true,
+      "dark": true,
+      "exits": ["hallway"],
+      "objects": [
+        {
+          "id": "obj_shelf",
+          "name": "빈 선반",
+          "sprite": "shelf",
+          "pos": [50, 55],
+          "interactions": [
+            {
+              "id": "int_shelf",
+              "label": "함께 선반을 옮긴다",
+              "mode": "together",
+              "once": true,
+              "text": "선반 뒤에서 젖은 걸레와 찢긴 파일 표지가 나왔다.",
+              "lockedText": "혼자서는 꿈쩍도 하지 않는다. 동료를 불러야 한다.",
+              "effects": [
+                { "type": "giveEvidence", "evidence": "ev_mop", "to": "both" },
+                { "type": "fireEvent", "event": "evt_blackout" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    { "id": "ev_duty_log", "name": "당직 일지", "icon": "notebook", "category": "document", "description": "오늘 밤 지하 출입자: 경비원 박정호, 청소부 윤미숙." },
+    { "id": "ev_key", "name": "지하 열쇠", "icon": "key", "category": "item", "description": "'지하'라고 적힌 열쇠 꾸러미." },
+    { "id": "ev_footprint", "name": "젖은 발자국", "icon": "footprint", "category": "photo", "description": "계단 쪽으로 이어지는 작업화 자국." },
+    { "id": "ev_mop", "name": "젖은 걸레와 파일 표지", "icon": "mop", "category": "item", "description": "표백제 냄새가 나는 걸레. 파일 표지에 '1998'." },
+    { "id": "ev_bleach_trail", "name": "표백제 흔적", "icon": "flask", "category": "record", "description": "발자국과 걸레의 냄새가 같다. 같은 사람이 남긴 흔적이다." }
+  ],
+  "combinations": [
+    {
+      "id": "cmb_bleach",
+      "inputs": ["ev_footprint", "ev_mop"],
+      "where": "shared",
+      "text": "발자국과 걸레에서 같은 표백제 냄새가 난다.",
+      "effects": [{ "type": "giveEvidence", "evidence": "ev_bleach_trail", "to": "both" }]
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc_guard",
+      "name": "박정호",
+      "sprite": "guard",
+      "profile": "야간 경비원. 50대. 20년째 이 건물을 지켰다.",
+      "location": "hallway",
+      "suspect": true,
+      "dialogue": {
+        "start": "g1",
+        "nodes": {
+          "g1": {
+            "text": "이 시간에 무슨 일이십니까, 형사님들.",
+            "choices": [
+              { "label": "지하에 언제 내려갔죠?", "next": "g2" },
+              { "label": "아닙니다.", "next": null }
+            ]
+          },
+          "g2": {
+            "text": "23시 40분에 순찰만 돌고 바로 올라왔습니다. 그 뒤로는 계속 여기 있었고요.",
+            "effects": [{ "type": "unlockTestimony", "testimony": "t_guard_alibi" }]
+          }
+        }
+      },
+      "testimonies": [
+        {
+          "id": "t_guard_alibi",
+          "statement": "23시 40분 순찰 후 계속 1층에 있었다.",
+          "contradictedBy": []
+        }
+      ],
+      "defaultPresentText": "그게 저랑 무슨 상관입니까?"
+    },
+    {
+      "id": "npc_cleaner",
+      "name": "윤미숙",
+      "sprite": "cleaner",
+      "profile": "청소 용역 직원. 지하 청소를 맡고 있다.",
+      "location": "office",
+      "suspect": true,
+      "dialogue": {
+        "start": "c1",
+        "nodes": {
+          "c1": {
+            "text": "저는 오늘 지하에 안 내려갔어요. 비가 와서 일찍 끝냈거든요.",
+            "effects": [{ "type": "unlockTestimony", "testimony": "t_cleaner_never" }]
+          }
+        }
+      },
+      "testimonies": [
+        {
+          "id": "t_cleaner_never",
+          "statement": "오늘 지하에는 내려가지 않았다.",
+          "contradictedBy": ["ev_bleach_trail"],
+          "onContradict": {
+            "text": "……그 파일, 제 아버지 사건이에요. 아무도 다시 안 봐서, 그냥 제가 가져가고 싶었어요.",
+            "effects": [{ "type": "setFlag", "flag": "confession", "value": true }]
+          },
+          "onWrong": { "text": "그게 뭐 어쨌다는 거예요?" }
+        }
+      ],
+      "presentReactions": [
+        { "evidence": "ev_mop", "text": "걸레야 어디에나 있죠……." }
+      ]
+    }
+  ],
+  "scenes": {
+    "opening": {
+      "lines": [
+        { "text": "새벽 0시 12분. 빗소리가 창을 두드린다.", "fx": "rain" },
+        { "speaker": "무전", "text": "지하 기록보관실 확인 바람. 파일 한 권이 비었다." }
+      ]
+    },
+    "end_true": { "lines": [{ "text": "사라진 파일은 윤미숙의 사물함에서 발견되었다. 두 사람은 25년 전 미제사건을 다시 펼친다." }] },
+    "end_partial": { "lines": [{ "text": "범인은 잡았지만, 그녀가 왜 그랬는지는 끝내 묻지 못했다." }] },
+    "end_bad": { "lines": [{ "text": "보고서는 반려되었다. 다음 날 밤, 지하의 불은 다시 꺼졌다.", "fx": "blackout" }] }
+  },
+  "events": [
+    {
+      "id": "evt_blackout",
+      "trigger": { "type": "condition" },
+      "when": { "hasEvidence": "ev_mop" },
+      "effects": [
+        { "type": "setFlag", "flag": "power", "value": false },
+        { "type": "environment", "fx": "blackout", "duration": 8 },
+        { "type": "message", "text": "퍽— 건물 전체의 불이 나갔다.", "to": "both", "style": "scare" },
+        { "type": "danger", "danger": "dng_stairs", "who": "actor" }
+      ]
+    }
+  ],
+  "dangers": [
+    {
+      "id": "dng_stairs",
+      "title": "어둠 속의 계단",
+      "victimText": "발을 헛디뎌 계단 아래로 굴렀다. 발목이 움직이지 않는다.",
+      "rescuerText": "아래에서 비명이 들렸다! 동료가 기록보관실에 갇혔다.",
+      "timeLimit": 60,
+      "rescue": { "location": "archive", "label": "동료를 부축한다" },
+      "victimActions": [{ "label": "손전등을 흔든다", "text": "희미한 빛이 계단을 비춘다.", "addSeconds": 10 }],
+      "onSuccess": [{ "type": "message", "text": "무사히 동료를 부축해 일으켰다.", "to": "both" }],
+      "onFail": [{ "type": "setFlag", "flag": "partner_injured", "value": true }]
+    }
+  ],
+  "report": {
+    "culprit": { "prompt": "파일을 가져간 사람은?", "options": ["npc_guard", "npc_cleaner"] },
+    "motive": {
+      "prompt": "범행 동기는?",
+      "options": [
+        { "id": "m_money", "text": "파일을 팔아 돈을 벌려고" },
+        { "id": "m_family", "text": "가족과 관련된 사건이라서" },
+        { "id": "m_coverup", "text": "자신의 과거를 숨기려고" }
+      ]
+    },
+    "truth": {
+      "prompt": "사건의 전말은?",
+      "options": [
+        { "id": "t_a", "text": "순찰 중 파일을 빼돌려 1층에 숨겼다" },
+        { "id": "t_b", "text": "지하 청소를 핑계로 파일을 가져가고 흔적을 지웠다" }
+      ]
+    },
+    "keyEvidence": { "prompt": "결정적 증거 1개를 고르세요", "pick": 1 }
+  },
+  "solution": {
+    "culprit": "npc_cleaner",
+    "motive": "m_family",
+    "truth": "t_b",
+    "keyEvidence": ["ev_bleach_trail"]
+  },
+  "endings": [
+    { "id": "true", "title": "다시 열린 파일", "priority": 30, "when": { "all": [{ "score": { "gte": 80 } }, { "flag": "confession" }] }, "scene": "end_true" },
+    { "id": "partial", "title": "절반의 진실", "priority": 20, "when": { "culpritCorrect": true }, "scene": "end_partial" },
+    { "id": "bad", "title": "반려된 보고서", "priority": 0, "when": { "score": { "gte": 0 } }, "scene": "end_bad" }
+  ]
+}
