@@ -1,0 +1,23 @@
+[
+  {
+    "id": "ep00-tutorial",
+    "title": "야간 당직",
+    "subtitle": "튜토리얼 · 규격 예시 에피소드",
+    "synopsis": "자정을 넘긴 경찰서. 지하 기록보관실에서 사건 파일 한 권이 사라졌다. 정전이 시작되기 전에 범인을 찾아야 한다.",
+    "estimatedMinutes": [
+      10,
+      15
+    ],
+    "difficulty": 1,
+    "tags": [
+      "튜토리얼",
+      "경찰서"
+    ],
+    "contentWarnings": [
+      "어둠",
+      "갑작스러운 소리"
+    ],
+    "author": "AFTER MIDNIGHT",
+    "version": 1
+  }
+]

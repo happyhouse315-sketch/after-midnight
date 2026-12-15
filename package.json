@@ -1,0 +1,32 @@
+{
+  "name": "after-midnight",
+  "version": "1.0.0",
+  "description": "AFTER MIDNIGHT — 2인 협력 픽셀 호러 추리 웹게임",
+  "scripts": {
+    "dev": "npm run catalog && vite",
+    "build": "npm run validate && npm run catalog && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "validate": "node scripts/validate-episodes.mjs",
+    "catalog": "node scripts/build-catalog.mjs",
+    "sync:episodes": "node scripts/sync-episodes.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "galmuri": "^2.40.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "ajv": "^8.20.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21"
+  },
+  "private": true,
+  "type": "module"
+}

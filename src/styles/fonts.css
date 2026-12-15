@@ -1,0 +1,4 @@
+/* 갈무리 픽셀 폰트 (SIL OFL) — 실제로 쓰는 3종만 woff2 로 포함 */
+@font-face { font-family: 'Galmuri11'; src: url('galmuri/dist/Galmuri11.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Galmuri11'; src: url('galmuri/dist/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Galmuri14'; src: url('galmuri/dist/Galmuri14.woff2') format('woff2'); font-weight: 400; font-display: swap; }
