@@ -1,0 +1,30 @@
+# scenarios/ 폴더가 바뀌면:
+#  - PR: 검증만 (오류가 있으면 PR 에 ❌ 표시)
+#  - main push: 검증 후 Supabase 에 업로드 → 앱 재배포 없이 새 에피소드가 로비에 등장
+# 필요한 Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (⚠️ 절대 VITE_ 접두사 금지)
+name: Episodes
+
+on:
+  pull_request:
+    paths: ['scenarios/**', 'schema/**']
+  push:
+    branches: [main]
+    paths: ['scenarios/**', 'schema/**']
+  workflow_dispatch:
+
+jobs:
+  validate-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - if: github.event_name != 'pull_request'
+        run: npm run sync:episodes
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
