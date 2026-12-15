@@ -15,6 +15,32 @@ export interface PlayerState {
   visited: string[];
   talked: string[];
   evidence: string[]; // 개인 수첩
+  dialogue?: { npc: string; node: string } | null; // 진행 중인 대화
+}
+
+export interface DangerState {
+  id: string;
+  victim: Seat;
+  deadline: number;
+  stallsUsed: number[];
+}
+
+export interface ReportDraft {
+  culprit?: string;
+  motive?: string;
+  truth?: string;
+  keyEvidence: string[];
+}
+
+export interface ResultState {
+  endingId: string;
+  title: string;
+  score: number;
+  culprit: boolean;
+  motive: boolean;
+  truth: boolean;
+  keyHit: number;
+  keyTotal: number;
 }
 
 export type LogKind = 'narration' | 'scene' | 'scare' | 'evidence' | 'system' | 'move' | 'share';
@@ -56,6 +82,11 @@ export interface GameState {
   env: EnvState[];
   log: LogEntry[];
   logSeq: number;
+  // 3·4단계 (이전 세이브에는 없을 수 있음 → normalize 에서 채움)
+  usedCombinations: string[];
+  danger: DangerState | null;
+  report: { draft: ReportDraft; signed: Seat[] };
+  result: ResultState | null;
 }
 
 /* ───────── 행동 (클라이언트 → 서버) ───────── */
@@ -64,7 +95,19 @@ export type GameAction =
   | { type: 'sync' }
   | { type: 'move'; to: string }
   | { type: 'interact'; object: string; interaction: string }
-  | { type: 'share'; evidence: string };
+  | { type: 'share'; evidence: string }
+  | { type: 'talk'; npc: string }
+  | { type: 'choose'; index: number }
+  | { type: 'leaveTalk' }
+  | { type: 'present'; npc: string; evidence: string; testimony?: string }
+  | { type: 'combine'; evidence: string[] }
+  | { type: 'rescue' }
+  | { type: 'stall'; index: number }
+  | { type: 'openReport' }
+  | { type: 'closeReport' }
+  | { type: 'reportEdit'; field: 'culprit' | 'motive' | 'truth'; value: string }
+  | { type: 'reportEvidence'; evidence: string[] }
+  | { type: 'sign'; value: boolean };
 
 export type ActionError =
   | 'BAD_ACTION'
@@ -72,7 +115,13 @@ export type ActionError =
   | 'NOT_HERE'
   | 'NO_EVIDENCE'
   | 'ALREADY_SHARED'
-  | 'NOT_INVESTIGATION';
+  | 'NOT_INVESTIGATION'
+  | 'NPC_NOT_HERE'
+  | 'NOT_TALKING'
+  | 'IN_DANGER'
+  | 'NO_DANGER'
+  | 'BAD_REPORT'
+  | 'NOT_REPORT';
 
 /* ───────── 뷰 (서버 → 클라이언트, 플레이어별) ───────── */
 
@@ -101,6 +150,38 @@ export interface ViewLocation {
   exits: { id: string; name: string; accessible: boolean }[];
 }
 
+export interface ViewTestimony {
+  id: string;
+  npc: string;
+  npcName: string;
+  statement: string;
+  contradicted: boolean;
+}
+
+export interface ViewDanger {
+  title: string;
+  role: 'victim' | 'rescuer';
+  text: string;
+  deadline: number;
+  rescueLocationName: string;
+  canRescue: boolean; // 구조할 사람이 구조 장소에 있음
+  rescueLabel: string;
+  stalls: { index: number; label: string; used: boolean }[];
+}
+
+export interface ViewReport {
+  culprit: { prompt: string; options: { id: string; name: string; sprite: string }[] };
+  motive: { prompt: string; options: { id: string; text: string }[] };
+  truth: { prompt: string; options: { id: string; text: string }[] };
+  keyEvidence: { prompt: string; pick: number };
+  draft: ReportDraft;
+  signed: Seat[];
+}
+
+export interface ViewResult extends ResultState {
+  reveal: { culprit: string; motive: string; truth: string; keyEvidence: string[] };
+}
+
 export interface PlayerView {
   episodeId: string;
   phase: GamePhase;
@@ -113,6 +194,11 @@ export interface PlayerView {
   board: EvidenceCard[];
   log: LogEntry[];
   env: EnvState[];
+  dialogue: { npc: string; name: string; choices: { index: number; label: string }[] } | null;
+  testimonies: ViewTestimony[];
+  danger: ViewDanger | null;
+  report: ViewReport | null;
+  result: ViewResult | null;
 }
 
 export interface ActionResult {

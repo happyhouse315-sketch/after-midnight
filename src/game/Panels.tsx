@@ -5,6 +5,9 @@ import { backend, CHAT_MAX, type ChatMessage } from '../net';
 import { evidenceIcon } from './art/sprites';
 
 /* ── 수사 기록 ── */
+/** 나만 받은 '내용' (상대의 이동·조사 알림 같은 시스템 메시지는 제외) */
+const isPrivate = (e: PlayerView['log'][number]) => e.to !== 'both' && e.kind !== 'system' && e.kind !== 'move' && e.kind !== 'share';
+
 export function LogPanel({ view }: { view: PlayerView }) {
   const end = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -13,8 +16,8 @@ export function LogPanel({ view }: { view: PlayerView }) {
   return (
     <ol className="log">
       {view.log.map((e) => (
-        <li key={e.id} className={`log__item log__item--${e.kind} ${e.to !== 'both' ? 'log__item--private' : ''}`}>
-          {e.to !== 'both' && <span className="tag" title="나만 아는 정보">개인</span>}
+        <li key={e.id} className={`log__item log__item--${e.kind} ${isPrivate(e) ? 'log__item--private' : ''}`}>
+          {isPrivate(e) && <span className="tag" title="나만 아는 정보">개인</span>}
           {e.speaker && <b>{e.speaker} </b>}
           {e.text}
         </li>
@@ -25,13 +28,17 @@ export function LogPanel({ view }: { view: PlayerView }) {
 }
 
 /* ── 증거 목록 (수첩/보드 공용) ── */
-export function EvidenceList({ items, empty, onOpen }: { items: EvidenceCard[]; empty: string; onOpen: (e: EvidenceCard) => void }) {
+export function EvidenceList({ items, empty, onOpen, selected }: { items: EvidenceCard[]; empty: string; onOpen: (e: EvidenceCard) => void; selected?: string[] }) {
   if (!items.length) return <p className="hint pad">{empty}</p>;
   return (
     <ul className="evidence-grid">
       {items.map((e) => (
         <li key={e.id}>
-          <button className={`evidence ${e.shared ? 'evidence--shared' : ''}`} onClick={() => onOpen(e)}>
+          <button
+            className={`evidence ${e.shared ? 'evidence--shared' : ''} ${selected?.includes(e.id) ? 'evidence--selected' : ''}`}
+            aria-pressed={selected ? selected.includes(e.id) : undefined}
+            onClick={() => onOpen(e)}
+          >
             <span className="evidence__icon" aria-hidden>{evidenceIcon(e.icon, e.category)}</span>
             <span className="evidence__name">{e.name}</span>
           </button>

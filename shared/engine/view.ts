@@ -4,11 +4,13 @@
  */
 import type { Episode, Seat } from '../episode.ts';
 import { evaluate, isAccessible, other, resolveText } from './conditions.ts';
-import type { EvidenceCard, GameState, PlayerView } from './types.ts';
+import { normalize, testimonyAvailable } from './engine.ts';
+import type { EvidenceCard, GameState, PlayerView, ViewDanger, ViewReport, ViewResult, ViewTestimony } from './types.ts';
 
 const VIEW_LOG = 150;
 
-export function buildView(ep: Episode, s: GameState, seat: Seat, now: number): PlayerView {
+export function buildView(ep: Episode, state: GameState, seat: Seat, now: number): PlayerView {
+  const s = normalize(structuredClone(state));
   const me = s.players[seat];
   const pSeat = other(seat);
   const partner = s.players[pSeat];
@@ -78,5 +80,78 @@ export function buildView(ep: Episode, s: GameState, seat: Seat, now: number): P
     board: s.sharedEvidence.map((id) => card(id, true)).filter((x): x is EvidenceCard => !!x),
     log: s.log.filter((e) => e.to === 'both' || e.to === seat).slice(-VIEW_LOG),
     env: s.env.filter((e) => (e.until === 0 || e.until > now) && (!e.location || e.location === me.location)),
+    dialogue: dialogueView(ep, s, seat),
+    testimonies: testimonyView(ep, s, seat),
+    danger: dangerView(ep, s, seat),
+    report: s.phase === 'report' || s.phase === 'ending' ? reportView(ep, s) : null,
+    result: s.phase === 'ending' && s.result ? resultView(ep, s) : null,
+  };
+}
+
+function dialogueView(ep: Episode, s: GameState, seat: Seat): PlayerView['dialogue'] {
+  const d = s.players[seat].dialogue;
+  const npc = d && ep.npcs.find((n) => n.id === d.npc);
+  const node = npc?.dialogue.nodes[d!.node];
+  if (!d || !npc || !node || s.npcLocations[npc.id] !== s.players[seat].location) return null;
+  const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, seat)).map((c, index) => ({ index, label: c.label }));
+  return { npc: npc.id, name: npc.name, choices };
+}
+
+/** 두 사람이 알게 된 진술 (수사 보드 공유 정보) */
+function testimonyView(ep: Episode, s: GameState, seat: Seat): ViewTestimony[] {
+  return ep.npcs.flatMap((n) =>
+    (n.testimonies ?? [])
+      .filter((t) => testimonyAvailable({ ep, s, actor: seat }, t.id))
+      .map((t) => ({ id: t.id, npc: n.id, npcName: n.name, statement: t.statement, contradicted: s.contradicted.includes(t.id) })),
+  );
+}
+
+function dangerView(ep: Episode, s: GameState, seat: Seat): ViewDanger | null {
+  const d = s.danger;
+  const dg = d && ep.dangers?.find((x) => x.id === d.id);
+  if (!d || !dg) return null;
+  const victim = d.victim === seat;
+  return {
+    title: dg.title,
+    role: victim ? 'victim' : 'rescuer',
+    text: victim ? dg.victimText : dg.rescuerText,
+    deadline: d.deadline,
+    rescueLocationName: ep.locations.find((l) => l.id === dg.rescue.location)?.name ?? '',
+    canRescue: !victim && s.players[seat].location === dg.rescue.location && evaluate(dg.rescue.requires, ep, s, seat),
+    rescueLabel: dg.rescue.label,
+    stalls: victim ? (dg.victimActions ?? []).map((v, index) => ({ index, label: v.label, used: d.stallsUsed.includes(index) })) : [],
+  };
+}
+
+/** 보고서 양식 — 선택지만, 정답은 없음 */
+function reportView(ep: Episode, s: GameState): ViewReport {
+  const f = ep.report;
+  return {
+    culprit: {
+      prompt: f.culprit.prompt,
+      options: f.culprit.options.map((id) => {
+        const n = ep.npcs.find((x) => x.id === id);
+        return { id, name: n?.name ?? id, sprite: n?.sprite ?? id };
+      }),
+    },
+    motive: { prompt: f.motive.prompt, options: f.motive.options },
+    truth: { prompt: f.truth.prompt, options: f.truth.options },
+    keyEvidence: f.keyEvidence,
+    draft: s.report.draft,
+    signed: s.report.signed,
+  };
+}
+
+/** 🔓 엔딩 이후에만 정답 공개 */
+function resultView(ep: Episode, s: GameState): ViewResult {
+  const sol = ep.solution;
+  return {
+    ...s.result!,
+    reveal: {
+      culprit: ep.npcs.find((n) => n.id === sol.culprit)?.name ?? sol.culprit,
+      motive: ep.report.motive.options.find((o) => o.id === sol.motive)?.text ?? '',
+      truth: ep.report.truth.options.find((o) => o.id === sol.truth)?.text ?? '',
+      keyEvidence: sol.keyEvidence.map((id) => ep.evidence.find((e) => e.id === id)?.name ?? id),
+    },
   };
 }

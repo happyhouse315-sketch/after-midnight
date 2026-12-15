@@ -31,7 +31,7 @@ export function RoomScreen() {
 
   // 게임이 시작되면 두 사람 모두 게임 화면으로
   useEffect(() => {
-    if (room?.status === 'playing') nav(`/game/${room.code}`, { replace: true });
+    if (room?.status === 'playing' || room?.status === 'finished') nav(`/game/${room.code}`, { replace: true });
   }, [room?.status, room?.code, nav]);
 
   const seats = useMemo(() => {

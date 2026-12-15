@@ -230,6 +230,13 @@ export class LocalBackend implements Backend {
     const { state, error } = applyAction(ep, prev, seat, action, now);
     if (!error && state !== prev) {
       localStorage.setItem(gameKey(room.id), JSON.stringify(state));
+      if (state.phase === 'ending' && prev.phase !== 'ending') {
+        const rooms = readRooms();
+        if (rooms[room.id]) {
+          rooms[room.id].status = 'finished';
+          writeRooms(rooms);
+        }
+      }
       bc?.postMessage({ t: 'game', room: room.id });
       window.dispatchEvent(new Event('am-local-change'));
     }

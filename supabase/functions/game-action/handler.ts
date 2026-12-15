@@ -22,6 +22,8 @@ export interface GameDb {
   /** rev 가 prevRev 일 때만 갱신. 성공하면 true */
   updateState(roomId: string, state: GameState, prevRev: number): Promise<boolean>;
   saveViews(roomId: string, views: { userId: string; view: PlayerView }[], rev: number): Promise<void>;
+  /** 엔딩 도달 시 방 상태를 finished 로 */
+  finishRoom(roomId: string): Promise<void>;
 }
 
 export interface Reply {
@@ -31,6 +33,8 @@ export interface Reply {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64;
+const INDEX = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 50;
+const IDS = (v: unknown, min: number, max: number): v is string[] => Array.isArray(v) && v.length >= min && v.length <= max && v.every(ID);
 
 /** 클라이언트가 보낸 값을 믿지 않고 모양을 검사 */
 export function parseAction(raw: unknown): GameAction | null {
@@ -45,6 +49,30 @@ export function parseAction(raw: unknown): GameAction | null {
       return ID(a.object) && ID(a.interaction) ? { type: 'interact', object: a.object, interaction: a.interaction } : null;
     case 'share':
       return ID(a.evidence) ? { type: 'share', evidence: a.evidence } : null;
+    case 'talk':
+      return ID(a.npc) ? { type: 'talk', npc: a.npc } : null;
+    case 'choose':
+    case 'stall':
+      return INDEX(a.index) ? { type: a.type, index: a.index } : null;
+    case 'leaveTalk':
+    case 'rescue':
+    case 'openReport':
+    case 'closeReport':
+      return { type: a.type };
+    case 'present':
+      return ID(a.npc) && ID(a.evidence) && (a.testimony === undefined || ID(a.testimony))
+        ? { type: 'present', npc: a.npc, evidence: a.evidence, ...(a.testimony ? { testimony: a.testimony as string } : {}) }
+        : null;
+    case 'combine':
+      return IDS(a.evidence, 2, 5) ? { type: 'combine', evidence: a.evidence } : null;
+    case 'reportEdit':
+      return (a.field === 'culprit' || a.field === 'motive' || a.field === 'truth') && ID(a.value)
+        ? { type: 'reportEdit', field: a.field, value: a.value }
+        : null;
+    case 'reportEvidence':
+      return IDS(a.evidence, 0, 5) ? { type: 'reportEvidence', evidence: a.evidence } : null;
+    case 'sign':
+      return typeof a.value === 'boolean' ? { type: 'sign', value: a.value } : null;
     default:
       return null;
   }
@@ -62,7 +90,8 @@ export async function handleAction(db: GameDb, userId: string, body: unknown, no
   if (!room) return fail('ROOM_NOT_FOUND');
   const me = room.players.find((p) => p.userId === userId);
   if (!me) return fail('NOT_MEMBER', 403);
-  if (room.status !== 'playing') return fail('NOT_PLAYING');
+  // 엔딩 후(finished)에는 결과 화면을 다시 볼 수 있도록 sync 만 허용
+  if (room.status !== 'playing' && !(room.status === 'finished' && action.type === 'sync')) return fail('NOT_PLAYING');
   if (room.players.length !== 2) return fail('NEED_TWO_PLAYERS');
 
   const ep = await db.getEpisode(room.episodeId);
@@ -84,6 +113,7 @@ export async function handleAction(db: GameDb, userId: string, body: unknown, no
     if (state !== row.state && JSON.stringify(state) !== JSON.stringify(row.state)) {
       if (!(await db.updateState(b.roomId, state, row.rev))) continue; // 동시에 행동 → 다시 시도
       await saveViews(db, b.roomId, ep, state, row.rev + 1, now);
+      if (state.phase === 'ending' && row.state.phase !== 'ending') await db.finishRoom(b.roomId);
     }
     return { status: 200, body: { ok: true, view: buildView(ep, state, me.seat, now) } };
   }

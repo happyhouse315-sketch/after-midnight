@@ -3,12 +3,14 @@
  * 서버(Edge Function)와 로컬 테스트 모드가 같은 코드를 실행합니다.
  * 사건 내용은 전혀 모르고, 오직 Episode JSON 규칙대로만 움직입니다.
  */
-import type { Effect, Episode, Seat, Target, Text } from '../episode.ts';
-import { evaluate, isAccessible, other, resolveText } from './conditions.ts';
-import type { ActionError, GameAction, GameState, LogEntry } from './types.ts';
+import type { Effect, EndingCondition, Episode, Seat, Target, Text } from '../episode.ts';
+import { canSee, evaluate, isAccessible, other, resolveText } from './conditions.ts';
+import type { ActionError, GameAction, GameState, LogEntry, ResultState } from './types.ts';
 
 const LOG_LIMIT = 300;
 const MAX_EVENT_PASSES = 10;
+const MAX_DIALOGUE_CHAIN = 20;
+const SEATS: Seat[] = ['p1', 'p2'];
 
 interface Ctx {
   ep: Episode;
@@ -34,8 +36,8 @@ export function createInitialState(
     phase: 'investigation',
     startedAt: now,
     players: {
-      p1: { ...players.p1, location: start, visited: [start], talked: [], evidence: [...(ep.setup.initialEvidence?.p1 ?? [])] },
-      p2: { ...players.p2, location: start, visited: [start], talked: [], evidence: [...(ep.setup.initialEvidence?.p2 ?? [])] },
+      p1: { ...players.p1, location: start, visited: [start], talked: [], evidence: [...(ep.setup.initialEvidence?.p1 ?? [])], dialogue: null },
+      p2: { ...players.p2, location: start, visited: [start], talked: [], evidence: [...(ep.setup.initialEvidence?.p2 ?? [])], dialogue: null },
     },
     flags: { ...(ep.setup.initialFlags ?? {}) },
     counters: {},
@@ -51,6 +53,10 @@ export function createInitialState(
     env: [],
     log: [],
     logSeq: 0,
+    usedCombinations: [],
+    danger: null,
+    report: { draft: { keyEvidence: [] }, signed: [] },
+    result: null,
   };
   const ctx: Ctx = { ep, s, actor: 'p1', now, entered: new Set([start]), depth: 0 };
   if (ep.setup.openingScene) playScene(ctx, ep.setup.openingScene, 'both');
@@ -62,7 +68,24 @@ export function createInitialState(
   return s;
 }
 
+/** 2단계에서 저장된 세이브에 새 필드를 채워 넣음 (재접속 호환) */
+export function normalize(s: GameState): GameState {
+  s.usedCombinations ??= [];
+  s.danger ??= null;
+  s.report ??= { draft: { keyEvidence: [] }, signed: [] };
+  s.report.draft.keyEvidence ??= [];
+  s.result ??= null;
+  for (const p of SEATS) s.players[p].dialogue ??= null;
+  return s;
+}
+
 /* ───────── 행동 처리 ───────── */
+
+const PHASE_ACTIONS: Record<GameState['phase'], Set<GameAction['type']>> = {
+  investigation: new Set(['sync', 'move', 'interact', 'share', 'talk', 'choose', 'leaveTalk', 'present', 'combine', 'rescue', 'stall', 'openReport']),
+  report: new Set(['sync', 'closeReport', 'reportEdit', 'reportEvidence', 'sign']),
+  ending: new Set(['sync']),
+};
 
 export function applyAction(
   ep: Episode,
@@ -71,16 +94,22 @@ export function applyAction(
   action: GameAction,
   now: number,
 ): { state: GameState; error?: ActionError } {
-  const s: GameState = structuredClone(prev);
+  const s: GameState = normalize(structuredClone(prev));
   const ctx: Ctx = { ep, s, actor, now, entered: new Set(), depth: 0 };
   s.env = s.env.filter((e) => e.until === 0 || e.until > now);
 
-  if (action.type !== 'sync' && s.phase !== 'investigation') return { state: prev, error: 'NOT_INVESTIGATION' };
+  const known = Object.values(PHASE_ACTIONS).some((set) => set.has(action?.type));
+  if (!known) return { state: prev, error: 'BAD_ACTION' };
+  if (!PHASE_ACTIONS[s.phase].has(action.type)) {
+    return { state: prev, error: s.phase === 'investigation' ? 'NOT_REPORT' : 'NOT_INVESTIGATION' };
+  }
 
+  checkDanger(ctx); // 제한 시간이 지난 구조 이벤트 먼저 처리
   const err = handle(ctx, action);
   if (err) return { state: prev, error: err };
   if (action.type !== 'sync') s.actionCount += 1;
   runEvents(ctx);
+  checkDanger(ctx);
   return { state: s };
 }
 
@@ -88,15 +117,18 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
   const { ep, s, actor } = ctx;
   const me = s.players[actor];
   const partner = s.players[other(actor)];
+  const evName = (id: string) => ep.evidence.find((x) => x.id === id)?.name ?? id;
 
   switch (a.type) {
     case 'sync':
       return;
 
     case 'move': {
+      if (s.danger?.victim === actor) return 'IN_DANGER';
       const here = ep.locations.find((l) => l.id === me.location);
       if (!here?.exits.includes(a.to) || !isAccessible(ep, s, a.to, actor)) return 'CANNOT_MOVE';
       const to = ep.locations.find((l) => l.id === a.to)!;
+      me.dialogue = null;
       movePlayer(ctx, actor, a.to);
       log(ctx, other(actor), 'move', `${me.name} 수사관이 ${to.name}(으)로 이동했다.`);
       return;
@@ -122,11 +154,9 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
         log(ctx, actor, 'narration', resolveText(it.lockedText, actor) || '지금은 아무것도 할 수 없다.');
         return;
       }
-
       if (it.once) s.usedInteractions.push(key);
-      if (together) {
-        say(ctx, it.text, 'both', 'narration');
-      } else {
+      if (together) say(ctx, it.text, 'both', 'narration');
+      else {
         say(ctx, it.text, 'actor', 'narration');
         log(ctx, other(actor), 'system', `${me.name} 수사관이 ${loc.name}에서 ${obj.name}을(를) 조사했다.`);
       }
@@ -141,9 +171,263 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
       return;
     }
 
+    /* ── 3단계: 심문 ── */
+
+    case 'talk': {
+      const npc = ep.npcs.find((n) => n.id === a.npc);
+      if (!npc || s.npcLocations[npc.id] !== me.location) return 'NPC_NOT_HERE';
+      if (!me.talked.includes(npc.id)) me.talked.push(npc.id);
+      log(ctx, other(actor), 'system', `${me.name} 수사관이 ${npc.name}을(를) 심문하기 시작했다.`);
+      enterNode(ctx, npc.id, npc.dialogue.start);
+      return;
+    }
+
+    case 'choose': {
+      const d = me.dialogue;
+      const npc = d && ep.npcs.find((n) => n.id === d.npc);
+      const node = npc?.dialogue.nodes[d!.node];
+      if (!d || !npc || !node || s.npcLocations[npc.id] !== me.location) return 'NOT_TALKING';
+      const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor));
+      const c = choices[a.index];
+      if (!c) return 'NOT_TALKING';
+      log(ctx, actor, 'narration', c.label, me.name);
+      runEffects(ctx, c.effects);
+      if (c.next) enterNode(ctx, npc.id, c.next);
+      else me.dialogue = null;
+      return;
+    }
+
+    case 'leaveTalk':
+      me.dialogue = null;
+      return;
+
+    case 'present': {
+      const npc = ep.npcs.find((n) => n.id === a.npc);
+      if (!npc || s.npcLocations[npc.id] !== me.location) return 'NPC_NOT_HERE';
+      if (!canSee(s, actor, a.evidence)) return 'NO_EVIDENCE';
+      me.dialogue = null;
+
+      if (a.testimony) {
+        const t = npc.testimonies?.find((x) => x.id === a.testimony);
+        if (!t || !testimonyAvailable(ctx, t.id)) return 'BAD_ACTION';
+        log(ctx, actor, 'narration', `"${t.statement}" — 이 진술에 「${evName(a.evidence)}」을(를) 들이민다.`, me.name);
+        if (s.contradicted.includes(t.id)) {
+          log(ctx, actor, 'narration', '이미 무너뜨린 진술이다.');
+          return;
+        }
+        if (t.contradictedBy.includes(a.evidence)) {
+          s.contradicted.push(t.id);
+          log(ctx, 'both', 'system', `⚡ ${me.name} 수사관이 ${npc.name}의 진술에서 모순을 찾아냈다!`);
+          if (t.onContradict) {
+            say(ctx, t.onContradict.text, 'both', 'scene', npc.name);
+            runEffects(ctx, t.onContradict.effects);
+          }
+        } else {
+          s.counters['wrong_present'] = (s.counters['wrong_present'] ?? 0) + 1;
+          say(ctx, t.onWrong?.text ?? '그게 뭐 어쨌다는 겁니까?', 'actor', 'narration', npc.name);
+          runEffects(ctx, t.onWrong?.effects);
+        }
+        return;
+      }
+
+      log(ctx, actor, 'narration', `「${evName(a.evidence)}」을(를) 보여준다.`, me.name);
+      const r = npc.presentReactions?.find((x) => x.evidence === a.evidence && evaluate(x.requires, ep, s, actor));
+      if (r) {
+        say(ctx, r.text, 'actor', 'narration', npc.name);
+        runEffects(ctx, r.effects);
+      } else {
+        log(ctx, actor, 'narration', npc.defaultPresentText ?? '……별다른 반응이 없다.', npc.name);
+      }
+      return;
+    }
+
+    /* ── 3단계: 증거 조합 ── */
+
+    case 'combine': {
+      const ids = [...new Set(a.evidence)];
+      if (ids.length < 2) return 'BAD_ACTION';
+      if (!ids.every((id) => canSee(s, actor, id))) return 'NO_EVIDENCE';
+      const names = ids.map((id) => `「${evName(id)}」`).join(' + ');
+      const combo = ep.combinations?.find((c) => c.inputs.length === ids.length && c.inputs.every((x) => ids.includes(x)));
+      if (!combo) {
+        log(ctx, actor, 'narration', `${names}\n……둘 사이에서 연결고리를 찾지 못했다.`);
+        return;
+      }
+      if (combo.where === 'shared' && !ids.every((id) => s.sharedEvidence.includes(id))) {
+        log(ctx, actor, 'narration', `${names}\n무언가 연결될 것 같다. 두 증거를 모두 공동 보드에 올려서 함께 검토해야 한다.`);
+        return;
+      }
+      if (s.usedCombinations.includes(combo.id)) {
+        log(ctx, actor, 'narration', '이미 맞춰본 조합이다.');
+        return;
+      }
+      s.usedCombinations.push(combo.id);
+      log(ctx, other(actor), 'system', `${me.name} 수사관이 증거를 조합했다: ${names}`);
+      say(ctx, combo.text, combo.where === 'shared' ? 'both' : 'actor', 'narration');
+      runEffects(ctx, combo.effects);
+      return;
+    }
+
+    /* ── 3단계: 동료 구조 ── */
+
+    case 'rescue': {
+      const d = s.danger;
+      if (!d) return 'NO_DANGER';
+      const dg = ep.dangers?.find((x) => x.id === d.id);
+      if (!dg || d.victim === actor) return 'BAD_ACTION';
+      if (me.location !== dg.rescue.location || !evaluate(dg.rescue.requires, ep, s, actor)) return 'NOT_HERE';
+      s.danger = null;
+      s.flags[`danger:${dg.id}`] = 'rescued';
+      log(ctx, 'both', 'system', `🫱 ${me.name} 수사관이 제때 도착했다!`);
+      runEffects(ctx, dg.onSuccess);
+      return;
+    }
+
+    case 'stall': {
+      const d = s.danger;
+      const dg = d && ep.dangers?.find((x) => x.id === d.id);
+      const va = dg?.victimActions?.[a.index];
+      if (!d || !dg || d.victim !== actor || !va || d.stallsUsed.includes(a.index)) return 'BAD_ACTION';
+      d.stallsUsed.push(a.index);
+      d.deadline += (va.addSeconds ?? 0) * 1000;
+      log(ctx, actor, 'narration', va.text);
+      if (va.addSeconds) log(ctx, other(actor), 'system', `${me.name} 수사관이 버티고 있다. (+${va.addSeconds}초)`);
+      return;
+    }
+
+    /* ── 4단계: 최종 보고서 ── */
+
+    case 'openReport':
+      if (s.danger) return 'IN_DANGER';
+      s.phase = 'report';
+      for (const p of SEATS) s.players[p].dialogue = null;
+      log(ctx, 'both', 'system', `📝 ${me.name} 수사관이 최종 보고서를 펼쳤다. 두 사람이 함께 작성하고 서명해야 제출됩니다.`);
+      return;
+
+    case 'closeReport':
+      s.phase = 'investigation';
+      s.report.signed = [];
+      log(ctx, 'both', 'system', `${me.name} 수사관이 수사를 더 하자고 했다. (작성 중인 내용은 유지됨)`);
+      return;
+
+    case 'reportEdit': {
+      const f = ep.report;
+      const valid =
+        a.field === 'culprit' ? f.culprit.options.includes(a.value)
+        : a.field === 'motive' ? f.motive.options.some((o) => o.id === a.value)
+        : f.truth.options.some((o) => o.id === a.value);
+      if (!valid) return 'BAD_REPORT';
+      if (s.report.draft[a.field] === a.value) return;
+      s.report.draft[a.field] = a.value;
+      s.report.signed = []; // 내용이 바뀌면 서명 무효
+      return;
+    }
+
+    case 'reportEvidence': {
+      const ids = [...new Set(a.evidence)];
+      if (ids.length > ep.report.keyEvidence.pick || !ids.every((id) => s.sharedEvidence.includes(id))) return 'BAD_REPORT';
+      s.report.draft.keyEvidence = ids;
+      s.report.signed = [];
+      return;
+    }
+
+    case 'sign': {
+      const d = s.report.draft;
+      if (a.value && (!d.culprit || !d.motive || !d.truth || d.keyEvidence.length === 0)) return 'BAD_REPORT';
+      s.report.signed = s.report.signed.filter((x) => x !== actor);
+      if (a.value) s.report.signed.push(actor);
+      if (s.report.signed.length === 2) finalize(ctx);
+      else if (a.value) log(ctx, other(actor), 'system', `✍️ ${me.name} 수사관이 보고서에 서명했다. 당신의 서명을 기다린다.`);
+      return;
+    }
+
     default:
       return 'BAD_ACTION';
   }
+}
+
+/* ───────── 대화 ───────── */
+
+function enterNode(ctx: Ctx, npcId: string, nodeId: string) {
+  const { ep, s, actor } = ctx;
+  const npc = ep.npcs.find((n) => n.id === npcId)!;
+  let id: string | undefined = nodeId;
+  for (let i = 0; id && i < MAX_DIALOGUE_CHAIN; i++) {
+    const node: (typeof npc.dialogue.nodes)[string] | undefined = npc.dialogue.nodes[id];
+    if (!node) break;
+    say(ctx, node.text, 'actor', 'narration', node.speaker ?? npc.name);
+    runEffects(ctx, node.effects);
+    const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor));
+    if (choices.length) {
+      s.players[actor].dialogue = { npc: npcId, node: id };
+      return;
+    }
+    id = node.next;
+  }
+  s.players[actor].dialogue = null;
+}
+
+export function testimonyAvailable(ctx: { ep: Episode; s: GameState; actor: Seat }, id: string) {
+  const t = ctx.ep.npcs.flatMap((n) => n.testimonies ?? []).find((x) => x.id === id);
+  if (!t) return false;
+  return ctx.s.testimonies.includes(id) || (t.availableWhen ? evaluate(t.availableWhen, ctx.ep, ctx.s, ctx.actor) : false);
+}
+
+/* ───────── 구조 이벤트 ───────── */
+
+function startDanger(ctx: Ctx, id: string, who: Target) {
+  const dg = ctx.ep.dangers?.find((x) => x.id === id);
+  if (!dg || ctx.s.danger) return;
+  const t = seatsFor(ctx, who);
+  const victim = t === 'shared' ? ctx.actor : t[0];
+  ctx.s.danger = { id, victim, deadline: ctx.now + dg.timeLimit * 1000, stallsUsed: [] };
+  ctx.s.flags[`danger:${id}`] = 'active';
+  ctx.s.players[victim].dialogue = null;
+  log(ctx, victim, 'scare', dg.victimText, dg.title);
+  log(ctx, other(victim), 'scare', dg.rescuerText, dg.title);
+}
+
+function checkDanger(ctx: Ctx) {
+  const d = ctx.s.danger;
+  if (!d || ctx.now <= d.deadline) return;
+  const dg = ctx.ep.dangers?.find((x) => x.id === d.id);
+  ctx.s.danger = null;
+  if (!dg) return;
+  ctx.s.flags[`danger:${dg.id}`] = 'failed';
+  log(ctx, 'both', 'scare', '……늦었다. 구조가 제때 이루어지지 못했다.', dg.title);
+  runEffects(ctx, dg.onFail);
+}
+
+/* ───────── 채점 · 엔딩 ───────── */
+
+function finalize(ctx: Ctx) {
+  const { ep, s } = ctx;
+  const sol = ep.solution;
+  const d = s.report.draft;
+  const w = { culprit: 40, motive: 20, truth: 20, keyEvidence: 20, ...(sol.weights ?? {}) };
+  const keyTotal = Math.min(ep.report.keyEvidence.pick, sol.keyEvidence.length);
+  const keyHit = d.keyEvidence.filter((x) => sol.keyEvidence.includes(x)).length;
+  const r = { culprit: d.culprit === sol.culprit, motive: d.motive === sol.motive, truth: d.truth === sol.truth };
+  const max = w.culprit + w.motive + w.truth + w.keyEvidence;
+  const raw = (r.culprit ? w.culprit : 0) + (r.motive ? w.motive : 0) + (r.truth ? w.truth : 0) + w.keyEvidence * Math.min(1, keyHit / Math.max(1, keyTotal));
+  const score = Math.round((raw / max) * 100);
+
+  const ending = [...ep.endings].sort((a, b) => b.priority - a.priority).find((e) => evaluateEnding(e.when, ctx, score, r.culprit)) ??
+    [...ep.endings].sort((a, b) => a.priority - b.priority)[0];
+  const result: ResultState = { endingId: ending.id, title: ending.title, score, ...r, keyHit, keyTotal };
+  s.result = result;
+  s.phase = 'ending';
+  s.danger = null;
+  log(ctx, 'both', 'system', '📝 최종 보고서가 제출되었다.');
+  playScene(ctx, ending.scene, 'both');
+}
+
+function evaluateEnding(c: EndingCondition, ctx: Ctx, score: number, culpritCorrect: boolean): boolean {
+  if ('score' in c) return (c.score.gte === undefined || score >= c.score.gte) && (c.score.lte === undefined || score <= c.score.lte);
+  if ('culpritCorrect' in c) return c.culpritCorrect === culpritCorrect;
+  if ('all' in c) return (c.all as EndingCondition[]).every((x) => evaluateEnding(x, ctx, score, culpritCorrect));
+  if ('any' in c) return (c.any as EndingCondition[]).some((x) => evaluateEnding(x, ctx, score, culpritCorrect));
+  return evaluate(c, ctx.ep, ctx.s, ctx.actor);
 }
 
 /* ───────── 효과 ───────── */
@@ -173,7 +457,7 @@ function runEffect(ctx: Ctx, e: Effect) {
       if (to === 'shared') {
         if (s.sharedEvidence.includes(e.evidence)) return;
         s.sharedEvidence.push(e.evidence);
-        for (const p of ['p1', 'p2'] as Seat[]) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== e.evidence);
+        for (const p of SEATS) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== e.evidence);
         log(ctx, 'both', 'evidence', `공동 수사 보드에 증거 추가: 「${evName(e.evidence)}」`);
       } else {
         for (const seat of to) {
@@ -189,7 +473,7 @@ function runEffect(ctx: Ctx, e: Effect) {
       return;
     case 'removeEvidence':
       s.sharedEvidence = s.sharedEvidence.filter((x) => x !== e.evidence);
-      for (const p of ['p1', 'p2'] as Seat[]) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== e.evidence);
+      for (const p of SEATS) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== e.evidence);
       return;
     case 'setFlag':
       s.flags[e.flag] = e.value ?? true;
@@ -206,9 +490,14 @@ function runEffect(ctx: Ctx, e: Effect) {
       return;
     case 'moveNpc':
       s.npcLocations[e.npc] = e.to;
+      for (const p of SEATS) if (s.players[p].dialogue?.npc === e.npc) s.players[p].dialogue = null;
       return;
     case 'unlockTestimony':
-      if (!s.testimonies.includes(e.testimony)) s.testimonies.push(e.testimony);
+      if (!s.testimonies.includes(e.testimony)) {
+        s.testimonies.push(e.testimony);
+        const t = ep.npcs.flatMap((n) => (n.testimonies ?? []).map((x) => ({ ...x, npc: n.name }))).find((x) => x.id === e.testimony);
+        if (t) log(ctx, 'both', 'system', `🗒 진술 기록: ${t.npc} — "${t.statement}"`);
+      }
       return;
     case 'playScene':
       playScene(ctx, e.scene, audience(ctx, e.to ?? 'both'));
@@ -220,7 +509,7 @@ function runEffect(ctx: Ctx, e: Effect) {
     }
     case 'fireEvent': {
       const ev = ep.events?.find((x) => x.id === e.event);
-      if (ev && ctx.depth < 5) fireEvent(ctx, ev.id);
+      if (ev && ctx.depth < 5 && !((ev.once ?? true) && s.firedEvents.includes(ev.id))) fireEvent(ctx, ev.id);
       return;
     }
     case 'environment':
@@ -229,12 +518,14 @@ function runEffect(ctx: Ctx, e: Effect) {
       return;
     case 'movePlayer': {
       const to = seatsFor(ctx, e.who);
-      for (const seat of to === 'shared' ? (['p1', 'p2'] as Seat[]) : to) movePlayer(ctx, seat, e.to);
+      for (const seat of to === 'shared' ? SEATS : to) {
+        s.players[seat].dialogue = null;
+        movePlayer(ctx, seat, e.to);
+      }
       return;
     }
     case 'danger':
-      // 3단계에서 구조 이벤트 UI 와 함께 구현. 지금은 상태만 기록.
-      s.flags[`danger:${e.danger}`] = 'pending';
+      startDanger(ctx, e.danger, e.who);
       return;
     case 'setPhase':
       s.phase = e.phase;
@@ -245,7 +536,7 @@ function runEffect(ctx: Ctx, e: Effect) {
 function shareEvidence(ctx: Ctx, id: string, byName?: string) {
   const { s, ep } = ctx;
   s.sharedEvidence.push(id);
-  for (const p of ['p1', 'p2'] as Seat[]) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== id);
+  for (const p of SEATS) s.players[p].evidence = s.players[p].evidence.filter((x) => x !== id);
   const name = ep.evidence.find((x) => x.id === id)?.name ?? id;
   log(ctx, 'both', 'share', byName ? `${byName} 수사관이 「${name}」을(를) 공동 보드에 올렸다.` : `「${name}」이(가) 공동 보드에 올라갔다.`);
 }
@@ -265,7 +556,7 @@ function playScene(ctx: Ctx, id: string, to: 'both' | Seat) {
       log(ctx, 'both', 'scene', line.text, line.speaker, line.fx);
       continue;
     }
-    for (const seat of to === 'both' ? (['p1', 'p2'] as Seat[]) : [to]) {
+    for (const seat of to === 'both' ? SEATS : [to]) {
       const text = resolveText(line.text, seat);
       if (text) log(ctx, seat, 'scene', text, line.speaker, line.fx);
     }
@@ -274,17 +565,17 @@ function playScene(ctx: Ctx, id: string, to: 'both' | Seat) {
 }
 
 /** 텍스트를 좌석별로 풀어서 기록 */
-function say(ctx: Ctx, text: Text, to: Target, kind: LogEntry['kind']) {
+function say(ctx: Ctx, text: Text, to: Target, kind: LogEntry['kind'], speaker?: string) {
   const aud = audience(ctx, to);
   if (aud !== 'both') {
     const t = resolveText(text, aud);
-    if (t) log(ctx, aud, kind, t);
+    if (t) log(ctx, aud, kind, t, speaker);
     return;
   }
-  if (typeof text === 'string') return void log(ctx, 'both', kind, text);
-  for (const seat of ['p1', 'p2'] as Seat[]) {
+  if (typeof text === 'string') return void log(ctx, 'both', kind, text, speaker);
+  for (const seat of SEATS) {
     const t = resolveText(text, seat);
-    if (t) log(ctx, seat, kind, t);
+    if (t) log(ctx, seat, kind, t, speaker);
   }
 }
 
@@ -308,21 +599,21 @@ function fireEvent(ctx: Ctx, id: string) {
 
 function runEvents(ctx: Ctx) {
   const { ep, s, now } = ctx;
+  if (s.phase !== 'investigation') return;
   for (let pass = 0; pass < MAX_EVENT_PASSES; pass++) {
     let fired = false;
     for (const ev of ep.events ?? []) {
       const once = ev.once ?? true;
       if (once && s.firedEvents.includes(ev.id)) continue;
       const t = ev.trigger;
+      // 반복 이벤트(once:false)는 무한 반복을 막기 위해 진입·행동 트리거만 허용
+      if (!once && (t.type === 'condition' || t.type === 'timer')) continue;
       const triggered =
         t.type === 'condition' ? true
         : t.type === 'actions' ? s.actionCount >= t.count
         : t.type === 'enter' ? ctx.entered.has(t.location)
         : now - s.startedAt >= t.seconds * 1000;
-      // 반복 이벤트(once:false)는 조건형/타이머형에서 무한 반복되지 않도록 진입·행동 트리거만 허용
-      if (!once && (t.type === 'condition' || t.type === 'timer')) continue;
       if (!triggered || !evaluate(ev.when, ep, s, ctx.actor)) continue;
-      // 조건형 이벤트에 when 이 없으면 시작하자마자 발생 — 의도된 동작
       fireEvent(ctx, ev.id);
       fired = true;
     }

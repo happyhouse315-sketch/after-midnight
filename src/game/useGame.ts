@@ -54,7 +54,7 @@ export function useGame(code: string) {
 
   // 뷰 구독
   useEffect(() => {
-    if (!r || r.status !== 'playing') return;
+    if (!r || r.status === 'lobby') return;
     let alive = true;
     backend
       .getView(r)

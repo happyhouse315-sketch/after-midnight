@@ -61,6 +61,9 @@ const db: GameDb = {
       .upsert(views.map((v) => ({ room_id: roomId, user_id: v.userId, view: v.view, rev, updated_at: now })));
     await admin.from('rooms').update({ updated_at: now }).eq('id', roomId);
   },
+  async finishRoom(roomId) {
+    await admin.from('rooms').update({ status: 'finished', updated_at: new Date().toISOString() }).eq('id', roomId);
+  },
 };
 
 Deno.serve(async (req) => {

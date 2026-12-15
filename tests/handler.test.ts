@@ -22,6 +22,7 @@ function memDb(status = 'playing') {
     insertState: async (_id, state) => { await tick(); if (row) return false; row = { state, rev: 0 }; return true; },
     updateState: async (_id, state, prev) => { await tick(); if (!row || row.rev !== prev) return false; row = { state, rev: prev + 1 }; return true; },
     saveViews: async (_id, vs) => { for (const v of vs) views.set(v.userId, v.view); },
+    finishRoom: async () => { room.status = 'finished'; },
   };
   return { db, views, get row() { return row; } };
 }
@@ -70,4 +71,31 @@ test('규칙 위반 행동은 오류 + 현재 뷰 반환, 상태 불변', async 
   assert.equal(r.body.error, 'CANNOT_MOVE');
   assert.ok(r.body.view);
   assert.equal(m.row!.rev, rev);
+});
+
+test('새 행동들의 입력 검사', async () => {
+  const m = memDb();
+  const bad = [
+    { type: 'choose', index: -1 }, { type: 'choose', index: 1.5 }, { type: 'combine', evidence: ['a'] },
+    { type: 'combine', evidence: ['a', 7] }, { type: 'sign', value: 'yes' }, { type: 'reportEdit', field: 'hack', value: 'x' },
+    { type: 'present', npc: 'n', evidence: 'e', testimony: 3 },
+  ];
+  for (const action of bad) assert.equal((await handleAction(m.db, A, { roomId: ROOM, action }, 0)).body.error, 'BAD_ACTION', JSON.stringify(action));
+  const ok = await handleAction(m.db, A, { roomId: ROOM, action: { type: 'talk', npc: 'npc_cleaner' } }, 0);
+  assert.ok(ok.body.ok);
+  assert.equal(ok.body.view!.dialogue?.name, '윤미숙');
+});
+
+test('엔딩 도달 시 방이 finished 로 바뀌고, 이후에는 결과 보기(sync)만 가능', async () => {
+  const m = memDb();
+  const act = async (u: string, action: unknown) => (await handleAction(m.db, u, { roomId: ROOM, action }, 5000)).body;
+  await act(A, { type: 'openReport' });
+  for (const [field, value] of [['culprit', 'npc_guard'], ['motive', 'm_money'], ['truth', 't_a']]) await act(A, { type: 'reportEdit', field, value });
+  await act(A, { type: 'reportEvidence', evidence: ['ev_duty_log'] });
+  await act(A, { type: 'sign', value: true });
+  const end = await act(B, { type: 'sign', value: true });
+  assert.equal(end.view!.result?.endingId, 'bad');
+  assert.equal((await m.db.getRoom(ROOM))!.status, 'finished');
+  assert.ok((await act(A, { type: 'sync' })).ok);
+  assert.equal((await act(A, { type: 'move', to: 'hallway' })).error, 'NOT_PLAYING');
 });

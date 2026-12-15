@@ -81,6 +81,8 @@ test('공동 탐색: 함께 있어야 가능 → 공동 보드 지급 → 정전
   assert.ok(v.env.some((e) => e.fx === 'blackout'), '정전 연출 진행 중');
   assert.equal(buildView(ep, s, 'p1', T0 + 60_000).env.length, 0, '시간이 지나면 정전 연출 종료');
   assert.equal(s.firedEvents.filter((x) => x === 'evt_blackout').length, 1, '이벤트는 한 번만');
+  assert.equal(s.players.p1.location, 'hallway', '정전 때 행동하지 않은 쪽은 복도로');
+  assert.equal(s.danger?.victim, 'p2');
 });
 
 test('증거 공유: 개인 수첩 → 공동 보드, 남의 증거는 공유 불가', () => {
