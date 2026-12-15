@@ -9,7 +9,9 @@
     "validate": "node scripts/validate-episodes.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "sync:episodes": "node scripts/sync-episodes.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "functions:prepare": "node scripts/prepare-functions.mjs",
+    "test": "npm run functions:prepare && node --test tests/*.test.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

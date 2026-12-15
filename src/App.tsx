@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { backend, toGameError } from './net';
 import { TitleScreen } from './screens/TitleScreen';
 import { RoomScreen } from './screens/RoomScreen';
-import { GameScreen } from './screens/GameScreen';
+import { GameScreen } from './game/GameScreen';
 import { t } from './i18n/ko';
 
 /** 익명 로그인이 끝난 뒤에 화면을 보여줌 */

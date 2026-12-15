@@ -1,7 +1,8 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { EpisodeMeta } from '@shared/episode';
 import type { PlayerProfile, RoomSnapshot } from '@shared/player';
-import { type Backend, type ConnectionStatus, toGameError } from './backend';
+import type { ActionResult, GameAction, PlayerView } from '@shared/engine/types';
+import { type Backend, type ChatMessage, type ConnectionStatus, GameError, toGameError } from './backend';
 
 type RawRoom = Omit<RoomSnapshot, 'players'> & { players: Omit<RoomSnapshot['players'][number], 'online'>[] };
 
@@ -118,5 +119,76 @@ export class SupabaseBackend implements Backend {
       clearTimeout(refetchTimer);
       void this.db.removeChannel(ch);
     };
+  }
+
+  /* ───────── 2단계: 게임 ───────── */
+
+  async gameAction(room: RoomSnapshot, action: GameAction): Promise<ActionResult> {
+    const { data, error } = await this.db.functions.invoke('game-action', { body: { roomId: room.id, action } });
+    if (error) {
+      // 함수가 4xx/5xx 를 돌려준 경우 본문에서 오류 코드를 꺼냄
+      const ctx = (error as { context?: Response }).context;
+      let code = 'SERVER_ERROR';
+      if (ctx && typeof ctx.json === 'function') {
+        if (ctx.status === 404) code = 'FUNCTION_MISSING';
+        else code = (await ctx.json().catch(() => null))?.error ?? code;
+      } else if (/Failed to send|fetch/i.test(error.message)) code = 'FUNCTION_MISSING';
+      throw new GameError(code);
+    }
+    const r = data as { ok: boolean; error?: string; view?: PlayerView };
+    if (!r.view) throw new GameError(r.error ?? 'SERVER_ERROR');
+    return { ok: r.ok, error: r.error as ActionResult['error'], view: r.view };
+  }
+
+  async getView(room: RoomSnapshot): Promise<PlayerView> {
+    const { data } = await this.db.from('player_views').select('view').eq('room_id', room.id).eq('user_id', this.uid).maybeSingle();
+    if (data?.view) return data.view as PlayerView;
+    return (await this.gameAction(room, { type: 'sync' })).view;
+  }
+
+  subscribeGame(room: RoomSnapshot, onView: (v: PlayerView) => void) {
+    const refetch = async () => {
+      const { data } = await this.db.from('player_views').select('view').eq('room_id', room.id).eq('user_id', this.uid).maybeSingle();
+      if (data?.view) onView(data.view as PlayerView);
+    };
+    // RLS 때문에 내 행의 변경만 도착합니다
+    const ch = this.db
+      .channel(`game:${room.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'player_views', filter: `room_id=eq.${room.id}` }, (p) => {
+        const v = (p.new as { view?: PlayerView; user_id?: string })?.view;
+        if (v && (p.new as { user_id?: string }).user_id === this.uid) onView(v);
+        else void refetch();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void refetch(); // 재연결 시 놓친 변경 반영
+      });
+    return () => void this.db.removeChannel(ch);
+  }
+
+  async loadChat(roomId: string): Promise<ChatMessage[]> {
+    const { data, error } = await this.db
+      .from('chat_messages')
+      .select('id, user_id, body, created_at')
+      .eq('room_id', roomId)
+      .order('id', { ascending: false })
+      .limit(100);
+    if (error) throw toGameError(error);
+    return (data ?? []).reverse().map((m) => ({ id: m.id, userId: m.user_id, body: m.body, at: m.created_at }));
+  }
+
+  async sendChat(roomId: string, body: string) {
+    const { error } = await this.db.from('chat_messages').insert({ room_id: roomId, body });
+    if (error) throw toGameError(error);
+  }
+
+  subscribeChat(roomId: string, onMessage: (m: ChatMessage) => void) {
+    const ch = this.db
+      .channel(`chat:${roomId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${roomId}` }, (p) => {
+        const m = p.new as { id: number; user_id: string; body: string; created_at: string };
+        onMessage({ id: m.id, userId: m.user_id, body: m.body, at: m.created_at });
+      })
+      .subscribe();
+    return () => void this.db.removeChannel(ch);
   }
 }

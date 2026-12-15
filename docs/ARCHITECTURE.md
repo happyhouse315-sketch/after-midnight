@@ -14,9 +14,11 @@
 
 ```
 after-midnight/
-├─ shared/                 # 클라이언트·서버 공용 (엔진 규격)
+├─ shared/                 # 클라이언트·서버 공용
 │  ├─ episode.ts           #   시나리오 타입 정의 = 데이터 규격
-│  └─ player.ts            #   방·플레이어·외형 타입
+│  ├─ player.ts            #   방·플레이어·외형 타입
+│  └─ engine/              #   🎮 게임 엔진 (순수 함수: 조건식·효과·행동·이벤트·뷰)
+├─ tests/                  # 엔진·서버 로직 테스트 (npm test)
 ├─ schema/
 │  └─ episode.schema.json  # JSON Schema (에디터 자동완성 + 검증)
 ├─ scenarios/              # 🎬 시나리오 데이터 — 엔진과 완전히 분리
@@ -26,7 +28,9 @@ after-midnight/
 │  ├─ build-catalog.mjs      # 공개 메타만 추출 (로컬 모드용)
 │  └─ sync-episodes.mjs      # Supabase 업로드 (service role)
 ├─ supabase/
-│  └─ migrations/0001_lobby.sql   # 테이블·RLS·RPC
+│  ├─ migrations/0001_lobby.sql   # 방·대기실
+│  ├─ migrations/0002_game.sql    # 게임 상태·플레이어별 뷰·채팅
+│  └─ functions/game-action/      # 행동 판정 서버 (Edge Function)
 ├─ src/
 │  ├─ net/                 # 백엔드 추상화
 │  │  ├─ backend.ts        #   인터페이스 + 오류 코드
@@ -36,9 +40,11 @@ after-midnight/
 │  ├─ fx/                  # 환경 연출 (NightScene, ambience)
 │  ├─ ui/                  # 재사용 UI (PixelButton, Panel, Modal…)
 │  ├─ state/               # useRoom 훅, 프로필 저장
-│  ├─ screens/             # Title / Room / CharacterEditor / Game
+│  ├─ screens/             # Title / Room / CharacterEditor
+│  ├─ game/                # 게임 화면: 장소 장면, 대화창, 수첩·보드·지도·채팅
+│  │  └─ art/              #   배경·오브젝트·NPC 도트 레지스트리
 │  └─ i18n/ko.ts           # UI 문자열 (기본 한국어)
-└─ .github/workflows/      # deploy.yml, episodes.yml
+└─ .github/workflows/      # deploy.yml(사이트), episodes.yml(시나리오), functions.yml(서버)
 ```
 
 ## 정답 숨김 원칙 (서버 권한 모델)
@@ -54,6 +60,15 @@ after-midnight/
 - 브라우저는 "조사하기", "증거 제시" 같은 **행동만** 보내고, 결과 판정은 서버가 합니다.
 - 서버는 플레이어별 **뷰**(본 장소, 가진 증거, 들은 진술)만 만들어 보냅니다. 미발견 증거·조합 규칙·정답은 네트워크에 나타나지 않습니다.
 - 방/플레이어 테이블도 클라이언트 쓰기 권한이 없습니다. 모든 변경은 검증된 RPC로만 합니다.
+
+## 2단계 데이터 흐름
+
+1. 플레이어가 "조사하기"를 누르면 `{ type: 'interact', object, interaction }`만 서버로 보냅니다.
+2. `game-action` 함수가 엔진으로 판정하고 `game_states`에 저장합니다. 동시에 두 사람이 행동하면 `rev` 번호로 충돌을 감지해서 다시 시도합니다.
+3. 두 사람 각자의 뷰를 `player_views`에 씁니다. Realtime으로 **자기 행만** 전달되므로, 상대가 이동하거나 증거를 공유하면 바로 화면에 반영됩니다.
+4. 시간 경과형 이벤트(`timer`)는 서버 시계가 없으므로, 화면이 열려 있는 동안 30초마다 보내는 `sync`로 확인합니다.
+
+**로컬 테스트 모드**는 같은 엔진을 브라우저에서 실행합니다. 이때만 시나리오 원본이 번들에 들어가고, 온라인 빌드(`VITE_BACKEND=supabase`)에서는 빌드 단계에서 빠집니다. (빌드 결과에 정답 문자열이 0건인 것을 확인함)
 
 ## 접속·재접속
 
@@ -76,7 +91,7 @@ after-midnight/
 
 | 단계 | 내용 | 추가될 것 |
 |---|---|---|
-| **1 ✅** | 메인 화면, 대기실, 2인 접속, 캐릭터 선택 | 이번 결과물 |
-| 2 | 장소 이동, 조사, 채팅, 증거 수집·공유 | `0002_game_state.sql`, `supabase/functions/game-action`, `shared/engine/`(조건식·효과 실행기), 장소 화면, 수첩, 공동 보드 |
+| **1 ✅** | 메인 화면, 대기실, 2인 접속, 캐릭터 선택 | `0001_lobby.sql`, 로비 화면 |
+| **2 ✅** | 장소 이동, 조사, 채팅, 증거 수집·공유 | `0002_game.sql`, `supabase/functions/game-action`, `shared/engine/`, `src/game/` |
 | 3 | NPC 심문, 증거 조합, 분기·돌발 이벤트, 구조 | 대화 UI, 진술 모순 지적, 이벤트 스케줄러 |
 | 4 | 최종 보고서, 엔딩, 재접속 강화, 테스트 | 합의 제출 UI, 채점, 엔딩 컷신, 엔진 단위 테스트 |

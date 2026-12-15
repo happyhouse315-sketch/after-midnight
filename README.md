@@ -7,7 +7,9 @@
 - 시나리오는 `scenarios/`에 JSON 파일을 추가하면 등록됩니다 → [시나리오 규격](docs/SCENARIO_SPEC.md)
 - 정답과 미발견 증거는 서버에만 있습니다 → [아키텍처](docs/ARCHITECTURE.md)
 
-현재 **1단계**(메인, 대기실, 2인 접속, 캐릭터 선택)까지 구현되어 있습니다.
+현재 **2단계**까지 구현되어 있습니다.
+- 1단계: 메인, 대기실, 2인 접속, 캐릭터 선택
+- 2단계: 장소 이동, 오브젝트 조사, 개인 수첩·공동 보드, 증거 공유, 실시간 채팅, 파트너 위치 표시, 정전 연출
 
 ---
 
@@ -24,7 +26,7 @@ npm run dev
 
 1. [supabase.com](https://supabase.com)에서 무료 프로젝트를 만듭니다.
 2. **Authentication → Sign In / Providers → Anonymous sign-ins**를 켭니다.
-3. **SQL Editor**에 `supabase/migrations/0001_lobby.sql` 내용을 붙여넣고 실행합니다.
+3. **SQL Editor**에 `supabase/migrations/0001_lobby.sql`, `0002_game.sql` 내용을 차례로 붙여넣고 실행합니다.
 4. `.env.example`을 `.env`로 복사하고 값을 채웁니다.
    ```
    VITE_BACKEND=supabase
@@ -42,7 +44,7 @@ npm run dev
 
 1. 이 폴더를 GitHub 저장소로 push합니다.
 2. **Settings → Pages → Source**를 `GitHub Actions`로 바꿉니다.
-3. **Settings → Secrets and variables → Actions**에 4개를 등록합니다.
+3. **Settings → Secrets and variables → Actions**에 6개를 등록합니다.
 
    | 이름 | 용도 |
    |---|---|
@@ -50,10 +52,13 @@ npm run dev
    | `VITE_SUPABASE_ANON_KEY` | 앱 빌드 (공개 키) |
    | `SUPABASE_URL` | 에피소드 업로드 |
    | `SUPABASE_SERVICE_ROLE_KEY` | 에피소드 업로드 (비밀 키) |
+   | `SUPABASE_ACCESS_TOKEN` | 게임 서버 함수 배포 (supabase.com → Account → Access Tokens) |
+   | `SUPABASE_PROJECT_REF` | 게임 서버 함수 배포 (`https://<이 값>.supabase.co`) |
 
 4. 이후 main에 push하면 다음이 자동으로 실행됩니다.
    - `deploy.yml`: 앱 빌드 → `https://<계정>.github.io/<저장소>/`
    - `episodes.yml`: `scenarios/`가 바뀌면 검증 → Supabase 업로드 (앱 재배포 불필요)
+   - `functions.yml`: 엔진(`shared/`)이나 서버 함수가 바뀌면 테스트 → 게임 서버 함수 배포
 
 ## 4. 명령어
 
@@ -63,6 +68,9 @@ npm run dev
 | `npm run validate` | 시나리오 검증 (오류·경고 출력) |
 | `npm run build` | 검증 + 타입 검사 + 빌드 |
 | `npm run sync:episodes` | 시나리오를 Supabase에 업로드 |
+| `npm test` | 게임 엔진·서버 로직 테스트 (12개) |
+
+> 로컬 테스트 모드를 **빌드**해서 올릴 때는 `VITE_BACKEND=local`을 지정해야 시나리오가 포함됩니다. 온라인 빌드에는 시나리오 원본이 들어가지 않습니다.
 
 ## 라이선스 참고
 

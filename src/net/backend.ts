@@ -1,5 +1,13 @@
 import type { EpisodeMeta } from '@shared/episode';
 import type { PlayerProfile, RoomSnapshot } from '@shared/player';
+import type { ActionResult, GameAction, PlayerView } from '@shared/engine/types';
+
+export interface ChatMessage {
+  id: number;
+  userId: string;
+  body: string;
+  at: string; // ISO
+}
 
 /**
  * 네트워크 백엔드 추상화.
@@ -24,7 +32,20 @@ export interface Backend {
    * 반환값을 호출하면 구독 해제.
    */
   subscribeRoom(room: RoomSnapshot, onChange: (room: RoomSnapshot) => void, onStatus?: (s: ConnectionStatus) => void): () => void;
+
+  /* ── 2단계: 게임 ── */
+  /** 행동 전송. 판정은 서버(로컬 모드에서는 이 탭)의 엔진이 합니다 */
+  gameAction(room: RoomSnapshot, action: GameAction): Promise<ActionResult>;
+  /** 내 현재 뷰 (없으면 게임 초기화) */
+  getView(room: RoomSnapshot): Promise<PlayerView>;
+  /** 내 뷰가 바뀔 때마다 콜백 (상대의 행동 포함) */
+  subscribeGame(room: RoomSnapshot, onView: (v: PlayerView) => void): () => void;
+  loadChat(roomId: string): Promise<ChatMessage[]>;
+  sendChat(roomId: string, body: string): Promise<void>;
+  subscribeChat(roomId: string, onMessage: (m: ChatMessage) => void): () => void;
 }
+
+export const CHAT_MAX = 300;
 
 export type ConnectionStatus = 'connecting' | 'online' | 'reconnecting' | 'offline';
 
@@ -41,6 +62,17 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_NAME: '이름은 1~10자로 입력해 주세요.',
   INVALID_APPEARANCE: '캐릭터 정보가 올바르지 않습니다.',
   NOT_AUTHENTICATED: '접속 정보가 만료되었습니다. 새로고침해 주세요.',
+  NOT_MEMBER: '이 방의 수사관이 아닙니다.',
+  NOT_PLAYING: '수사가 진행 중인 방이 아닙니다.',
+  CANNOT_MOVE: '그쪽으로는 갈 수 없습니다.',
+  NOT_HERE: '지금 있는 장소에서는 할 수 없습니다.',
+  NO_EVIDENCE: '가지고 있지 않은 증거입니다.',
+  ALREADY_SHARED: '이미 공동 보드에 있는 증거입니다.',
+  NOT_INVESTIGATION: '지금은 조사할 수 없습니다.',
+  BAD_ACTION: '알 수 없는 행동입니다.',
+  CONFLICT: '동시에 너무 많은 행동이 들어왔습니다. 다시 시도해 주세요.',
+  SERVER_ERROR: '서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+  FUNCTION_MISSING: '게임 서버 함수(game-action)가 아직 배포되지 않았습니다.',
 };
 
 export class GameError extends Error {

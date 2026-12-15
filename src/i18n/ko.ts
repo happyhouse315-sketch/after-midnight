@@ -47,9 +47,6 @@ export const t = {
     random: '무작위',
     save: '저장',
   },
-  game: {
-    started: '수사가 시작되었습니다',
-    stub: '장소 이동·조사·채팅은 2단계에서 구현됩니다.',
-    back: '대기실 화면으로',
-  },
+  /** @deprecated 1단계 화면(src/screens/GameScreen.tsx)이 저장소에 남아 있어도 빌드가 깨지지 않도록 유지 */
+  game: { started: '수사가 시작되었습니다', stub: '', back: '처음으로' },
 };

@@ -2,7 +2,27 @@ import type { EpisodeMeta } from '@shared/episode';
 import type { PlayerProfile, RoomPlayer, RoomSnapshot } from '@shared/player';
 import { sanitizeName } from '@shared/player';
 import catalog from '../generated/episode-catalog.json';
-import { type Backend, type ConnectionStatus, GameError } from './backend';
+import type { Episode, Seat } from '@shared/episode';
+import { applyAction, buildView, createInitialState } from '@shared/engine/index';
+import type { ActionResult, GameAction, GameState } from '@shared/engine/types';
+import { type Backend, type ChatMessage, type ConnectionStatus, GameError } from './backend';
+
+/**
+ * 🔒 로컬 모드에서만 시나리오 원본을 번들에 넣습니다.
+ * 온라인 빌드(VITE_BACKEND=supabase)에서는 이 조건이 거짓으로 고정되어 파일 자체가 빠집니다.
+ */
+const SCENARIOS: Record<string, () => Promise<unknown>> =
+  import.meta.env.DEV || import.meta.env.VITE_BACKEND === 'local'
+    ? import.meta.glob('../../scenarios/*/episode.json', { import: 'default' })
+    : {};
+
+async function loadEpisode(id: string): Promise<Episode> {
+  const key = Object.keys(SCENARIOS).find((k) => k.includes(`/${id}/`));
+  if (!key) throw new GameError('EPISODE_NOT_FOUND');
+  return (await SCENARIOS[key]()) as Episode;
+}
+const gameKey = (roomId: string) => `am-local-game:${roomId}`;
+const chatKey = (roomId: string) => `am-local-chat:${roomId}`;
 
 /**
  * 서버 없이 같은 브라우저의 탭 2개로 멀티플레이를 흉내내는 개발용 백엔드.
@@ -182,6 +202,93 @@ export class LocalBackend implements Backend {
       bc?.removeEventListener('message', onMsg);
       window.removeEventListener('am-local-change', onMsg);
       window.removeEventListener('storage', onMsg);
+    };
+  }
+
+  /* ───────── 2단계: 게임 (같은 엔진을 이 탭에서 실행) ───────── */
+
+  private seatOf(room: RoomSnapshot): Seat {
+    const me = room.players.find((p) => p.userId === this.uid);
+    if (!me) throw new GameError('NOT_MEMBER');
+    return me.seat;
+  }
+
+  private async loadState(room: RoomSnapshot, ep: Episode): Promise<GameState> {
+    const raw = localStorage.getItem(gameKey(room.id));
+    if (raw) return JSON.parse(raw) as GameState;
+    const seat = (s: Seat) => room.players.find((p) => p.seat === s)!;
+    const init = createInitialState(ep, { p1: seat('p1'), p2: seat('p2') }, Date.now());
+    localStorage.setItem(gameKey(room.id), JSON.stringify(init));
+    return init;
+  }
+
+  async gameAction(room: RoomSnapshot, action: GameAction): Promise<ActionResult> {
+    const seat = this.seatOf(room);
+    const ep = await loadEpisode(room.episodeId);
+    const prev = await this.loadState(room, ep);
+    const now = Date.now();
+    const { state, error } = applyAction(ep, prev, seat, action, now);
+    if (!error && state !== prev) {
+      localStorage.setItem(gameKey(room.id), JSON.stringify(state));
+      bc?.postMessage({ t: 'game', room: room.id });
+      window.dispatchEvent(new Event('am-local-change'));
+    }
+    return { ok: !error, error, view: buildView(ep, error ? prev : state, seat, now) };
+  }
+
+  async getView(room: RoomSnapshot) {
+    const ep = await loadEpisode(room.episodeId);
+    return buildView(ep, await this.loadState(room, ep), this.seatOf(room), Date.now());
+  }
+
+  subscribeGame(room: RoomSnapshot, onView: (v: import('@shared/engine/types').PlayerView) => void) {
+    let last = '';
+    const push = async () => {
+      const raw = localStorage.getItem(gameKey(room.id));
+      if (!raw || raw === last) return;
+      last = raw;
+      onView(await this.getView(room));
+    };
+    const h = () => void push();
+    bc?.addEventListener('message', h);
+    window.addEventListener('am-local-change', h);
+    window.addEventListener('storage', h);
+    void push();
+    return () => {
+      bc?.removeEventListener('message', h);
+      window.removeEventListener('am-local-change', h);
+      window.removeEventListener('storage', h);
+    };
+  }
+
+  async loadChat(roomId: string): Promise<ChatMessage[]> {
+    try {
+      return JSON.parse(localStorage.getItem(chatKey(roomId)) ?? '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  async sendChat(roomId: string, body: string) {
+    const list = await this.loadChat(roomId);
+    const m: ChatMessage = { id: (list.at(-1)?.id ?? 0) + 1, userId: this.uid, body: body.trim().slice(0, 300), at: new Date().toISOString() };
+    if (!m.body) return;
+    localStorage.setItem(chatKey(roomId), JSON.stringify([...list, m].slice(-100)));
+    bc?.postMessage({ t: 'chat', room: roomId, m });
+    window.dispatchEvent(new CustomEvent('am-local-chat', { detail: { room: roomId, m } }));
+  }
+
+  subscribeChat(roomId: string, onMessage: (m: ChatMessage) => void) {
+    const fromBc = (e: MessageEvent) => e.data?.t === 'chat' && e.data.room === roomId && onMessage(e.data.m);
+    const fromSelf = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d.room === roomId) onMessage(d.m);
+    };
+    bc?.addEventListener('message', fromBc);
+    window.addEventListener('am-local-chat', fromSelf);
+    return () => {
+      bc?.removeEventListener('message', fromBc);
+      window.removeEventListener('am-local-chat', fromSelf);
     };
   }
 }

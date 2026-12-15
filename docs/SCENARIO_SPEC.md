@@ -132,6 +132,24 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 }
 ```
 
+### 그림 키 (background / sprite)
+
+엔진은 키 이름으로 도트 그림을 찾고, **없는 키는 기본 그림으로 대체**하므로 JSON이 깨지지는 않습니다.
+
+| 종류 | 지금 있는 키 | 추가하는 곳 |
+|---|---|---|
+| 배경 `background` | `police_office`, `hallway`, `archive` | `src/game/art/backgrounds.ts` |
+| 오브젝트 `sprite` | `desk`, `footprints`, `shelf`, `box`, `phone`, `door` | `src/game/art/sprites.ts` |
+| NPC `sprite` | `guard`, `cleaner`, `doctor` (그 외 키는 이름으로 외형 자동 생성) | `src/game/art/sprites.ts` |
+| 증거 `icon` | `notebook`, `key`, `footprint`, `mop`, `flask`, `photo`, `letter`, `knife`, `phone`, `watch`, `blood`, `pill`, `ring`, `cctv`, `map`, `ticket` | `src/game/art/sprites.ts` |
+
+새 시나리오에 필요한 배경·소품 목록을 주면 도트 그림을 추가해 드립니다.
+
+### 개별 탐색과 공동 탐색의 표시 방식
+
+- **혼자 조사**(`mode` 생략): 결과 텍스트와 증거는 조사한 사람만 받고, 상대에게는 "○○ 수사관이 △△을(를) 조사했다"는 알림만 갑니다.
+- **함께 조사**(`"mode": "together"`): 두 사람이 같은 장소에 있어야 하고, 결과는 두 사람 모두에게 갑니다. 선택지에 `함께` 표시가 붙습니다.
+
 ## 6. NPC 심문
 
 - **`dialogue`**: `start` 노드부터 시작하는 대화 트리입니다. 선택지의 `next: null`은 대화 종료입니다.
