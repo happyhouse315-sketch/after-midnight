@@ -612,3 +612,11 @@ p { margin: 0; }
 /* 게임 중 알림은 위쪽에 (보고서 서명 버튼을 가리지 않도록) */
 .game .px-toast { top: 56px; bottom: auto; animation: drop 0.2s; }
 @keyframes drop { from { transform: translate(-50%, -12px); opacity: 0; } }
+
+/* ═════════ EP.01 보강 ═════════ */
+.ep-badge { display: inline-block; font-size: 11px; padding: 0 6px; margin-right: 8px; vertical-align: middle; background: var(--accent); color: #fff; letter-spacing: 0.05em; }
+.ep-badge--dim { background: #2b2f40; color: var(--dim); }
+.timers { position: absolute; right: 1.5cqw; top: 1.5cqw; z-index: 8; display: grid; gap: 4px; justify-items: end; }
+.timer-chip { background: rgba(40, 6, 8, 0.9); border: 2px solid var(--accent); padding: 0.2cqw 1cqw; font-size: max(12px, 1.5cqw); color: #ffd0d0; }
+.timer-chip b { color: #fff; margin-left: 4px; }
+.game--danger .timers { top: auto; bottom: 30%; }

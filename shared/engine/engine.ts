@@ -4,7 +4,7 @@
  * 사건 내용은 전혀 모르고, 오직 Episode JSON 규칙대로만 움직입니다.
  */
 import type { Effect, EndingCondition, Episode, Seat, Target, Text } from '../episode.ts';
-import { canSee, evaluate, isAccessible, other, resolveText } from './conditions.ts';
+import { canSee, evaluate, isAccessible, other, resolveText, setClock } from './conditions.ts';
 import type { ActionError, GameAction, GameState, LogEntry, ResultState } from './types.ts';
 
 const LOG_LIMIT = 300;
@@ -57,7 +57,9 @@ export function createInitialState(
     danger: null,
     report: { draft: { keyEvidence: [] }, signed: [] },
     result: null,
+    timers: {},
   };
+  setClock(now);
   const ctx: Ctx = { ep, s, actor: 'p1', now, entered: new Set([start]), depth: 0 };
   if (ep.setup.openingScene) playScene(ctx, ep.setup.openingScene, 'both');
   const b = ep.setup.briefing;
@@ -75,6 +77,7 @@ export function normalize(s: GameState): GameState {
   s.report ??= { draft: { keyEvidence: [] }, signed: [] };
   s.report.draft.keyEvidence ??= [];
   s.result ??= null;
+  s.timers ??= {};
   for (const p of SEATS) s.players[p].dialogue ??= null;
   return s;
 }
@@ -95,6 +98,7 @@ export function applyAction(
   now: number,
 ): { state: GameState; error?: ActionError } {
   const s: GameState = normalize(structuredClone(prev));
+  setClock(now);
   const ctx: Ctx = { ep, s, actor, now, entered: new Set(), depth: 0 };
   s.env = s.env.filter((e) => e.until === 0 || e.until > now);
 
@@ -292,6 +296,7 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
       d.deadline += (va.addSeconds ?? 0) * 1000;
       log(ctx, actor, 'narration', va.text);
       if (va.addSeconds) log(ctx, other(actor), 'system', `${me.name} 수사관이 버티고 있다. (+${va.addSeconds}초)`);
+      runEffects(ctx, va.effects);
       return;
     }
 
@@ -530,6 +535,21 @@ function runEffect(ctx: Ctx, e: Effect) {
     case 'setPhase':
       s.phase = e.phase;
       return;
+    case 'startTimer':
+      s.timers[e.timer] = { deadline: ctx.now + e.seconds * 1000, ...(e.label ? { label: e.label } : {}) };
+      return;
+    case 'clearTimer':
+      delete s.timers[e.timer];
+      return;
+    case 'resolveDanger': {
+      const d = s.danger;
+      const dg = d && ep.dangers?.find((x) => x.id === d.id);
+      if (!d || !dg) return;
+      s.danger = null;
+      s.flags[`danger:${dg.id}`] = e.success ? 'rescued' : 'failed';
+      runEffects(ctx, e.success ? dg.onSuccess : dg.onFail);
+      return;
+    }
   }
 }
 

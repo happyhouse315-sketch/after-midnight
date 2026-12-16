@@ -20,7 +20,9 @@
       "갑작스러운 소리"
     ],
     "author": "AFTER MIDNIGHT",
-    "version": 2
+    "version": 2,
+    "order": 90,
+    "badge": "튜토리얼"
   },
   "setup": {
     "startLocation": "office",

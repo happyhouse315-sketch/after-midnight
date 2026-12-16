@@ -87,6 +87,7 @@ export interface GameState {
   danger: DangerState | null;
   report: { draft: ReportDraft; signed: Seat[] };
   result: ResultState | null;
+  timers: Record<string, { deadline: number; label?: string }>;
 }
 
 /* ───────── 행동 (클라이언트 → 서버) ───────── */
@@ -199,6 +200,7 @@ export interface PlayerView {
   danger: ViewDanger | null;
   report: ViewReport | null;
   result: ViewResult | null;
+  timers: { id: string; label: string; deadline: number }[];
 }
 
 export interface ActionResult {

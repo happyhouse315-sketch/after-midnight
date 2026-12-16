@@ -209,3 +209,32 @@ export function ResultCard({ view, onHome }: { view: PlayerView; onHome: () => v
     </div>
   );
 }
+
+/* ── 진행 중인 제한 시간 (예: 행방불명, 철거 임박) ── */
+export function TimerChips({ timers, serverTime, onExpire }: { timers: PlayerView['timers']; serverTime: number; onExpire: () => void }) {
+  const [skew] = useState(() => Date.now() - serverTime);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!timers.length) return;
+    const t = setInterval(() => tick((n) => n + 1), 500);
+    const first = Math.min(...timers.map((x) => x.deadline));
+    const exp = setTimeout(onExpire, Math.max(0, first + skew - Date.now()) + 700);
+    return () => {
+      clearInterval(t);
+      clearTimeout(exp);
+    };
+  }, [timers.map((x) => x.id + x.deadline).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!timers.length) return null;
+  return (
+    <div className="timers" role="status">
+      {timers.map((t) => {
+        const left = Math.max(0, Math.ceil((t.deadline + skew - Date.now()) / 1000));
+        return (
+          <span key={t.id} className="timer-chip">
+            ⏳ {t.label} <b>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</b>
+          </span>
+        );
+      })}
+    </div>
+  );
+}

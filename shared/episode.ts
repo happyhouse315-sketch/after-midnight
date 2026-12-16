@@ -36,8 +36,10 @@ export type Condition =
   | { contradicted: string } // 진술 id
   | { eventFired: string }
   | { together: true } // 두 사람이 같은 장소에 있음
-  | { at: string; who?: 'actor' | 'both' } // 장소 id
-  | { phase: GamePhase };
+  | { at: string; who?: 'actor' | 'partner' | 'both' } // 장소 id
+  | { phase: GamePhase }
+  | { timerExpired: string } // 시작된 타이머의 시간이 다 됨
+  | { timerRunning: string };
 
 export type GamePhase = 'investigation' | 'report' | 'ending';
 
@@ -59,7 +61,10 @@ export type Effect =
   | { type: 'environment'; fx: EnvironmentFx; location?: string; duration?: number } // duration: 초
   | { type: 'movePlayer'; who: Target; to: string }
   | { type: 'danger'; danger: string; who: Target } // 동료 구조 이벤트 시작
-  | { type: 'setPhase'; phase: GamePhase };
+  | { type: 'setPhase'; phase: GamePhase }
+  | { type: 'startTimer'; timer: string; seconds: number; label?: string } // 화면에 카운트다운 표시(label 있을 때)
+  | { type: 'clearTimer'; timer: string }
+  | { type: 'resolveDanger'; success: boolean }; // 진행 중인 구조 이벤트를 강제로 끝냄 (NPC 가 대신 구조 등)
 
 export type EnvironmentFx = 'blackout' | 'flicker' | 'rain' | 'thunder' | 'heavyRain' | 'silence' | 'heartbeat';
 
@@ -75,6 +80,8 @@ export interface EpisodeMeta {
   tags?: string[];
   contentWarnings?: string[];
   cover?: string; // 이미지 경로(선택)
+  order?: number; // 목록 순서 (작을수록 위)
+  badge?: string; // 목록 배지 (예: 본편, 튜토리얼)
   author?: string;
   version: number; // 수정할 때마다 올림 → 진행 중인 세이브와 호환성 판단
 }
@@ -115,6 +122,7 @@ export interface Location {
   ambience?: EnvironmentFx[];
   exits: string[]; // 연결된 장소 id
   locked?: boolean; // 처음에 잠김. unlockLocation 효과나 unlockWhen 으로 해금
+  hidden?: boolean; // 잠겨 있는 동안 출구 목록·지도에 아예 표시하지 않음 (숨겨진 방)
   unlockWhen?: Condition;
   dark?: boolean; // 손전등 등 조건 없이는 오브젝트 일부가 보이지 않음
   objects: GameObject[];
@@ -244,7 +252,7 @@ export interface Danger {
   /** 구조 방법: 특정 장소로 가서 특정 상호작용 / 특정 증거 사용 */
   rescue: { location: string; label: string; requires?: Condition };
   /** 위험에 빠진 쪽도 할 수 있는 행동(시간 벌기 등) */
-  victimActions?: { label: string; text: string; addSeconds?: number }[];
+  victimActions?: { label: string; text: string; addSeconds?: number; effects?: Effect[] }[];
   onSuccess: Effect[];
   onFail: Effect[];
 }

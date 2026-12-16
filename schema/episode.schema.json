@@ -3,302 +3,1313 @@
   "$id": "https://after-midnight.local/episode.schema.json",
   "title": "AFTER MIDNIGHT Episode v1",
   "type": "object",
-  "required": ["specVersion", "meta", "setup", "locations", "evidence", "npcs", "report", "solution", "endings"],
+  "required": [
+    "specVersion",
+    "meta",
+    "setup",
+    "locations",
+    "evidence",
+    "npcs",
+    "report",
+    "solution",
+    "endings"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "specVersion": { "const": 1 },
-    "meta": { "$ref": "#/$defs/meta" },
-    "setup": { "$ref": "#/$defs/setup" },
-    "locations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/location" } },
-    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
-    "combinations": { "type": "array", "items": { "$ref": "#/$defs/combination" } },
-    "npcs": { "type": "array", "items": { "$ref": "#/$defs/npc" } },
-    "scenes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scene" } },
-    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
-    "dangers": { "type": "array", "items": { "$ref": "#/$defs/danger" } },
-    "report": { "$ref": "#/$defs/report" },
-    "solution": { "$ref": "#/$defs/solution" },
-    "endings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ending" } }
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "const": 1
+    },
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "setup": {
+      "$ref": "#/$defs/setup"
+    },
+    "locations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/location"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "combinations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/combination"
+      }
+    },
+    "npcs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/npc"
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/scene"
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "dangers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/danger"
+      }
+    },
+    "report": {
+      "$ref": "#/$defs/report"
+    },
+    "solution": {
+      "$ref": "#/$defs/solution"
+    },
+    "endings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ending"
+      }
+    }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "maxLength": 64 },
-    "idList": { "type": "array", "items": { "$ref": "#/$defs/id" } },
-    "seat": { "enum": ["p1", "p2"] },
-    "target": { "enum": ["actor", "partner", "both", "p1", "p2"] },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "maxLength": 64
+    },
+    "idList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "seat": {
+      "enum": [
+        "p1",
+        "p2"
+      ]
+    },
+    "target": {
+      "enum": [
+        "actor",
+        "partner",
+        "both",
+        "p1",
+        "p2"
+      ]
+    },
     "text": {
       "oneOf": [
-        { "type": "string" },
+        {
+          "type": "string"
+        },
         {
           "type": "object",
           "minProperties": 1,
           "additionalProperties": false,
-          "properties": { "both": { "type": "string" }, "p1": { "type": "string" }, "p2": { "type": "string" } }
+          "properties": {
+            "both": {
+              "type": "string"
+            },
+            "p1": {
+              "type": "string"
+            },
+            "p2": {
+              "type": "string"
+            }
+          }
         }
       ]
     },
-    "scalar": { "type": ["string", "number", "boolean"] },
-    "fx": { "enum": ["blackout", "flicker", "rain", "thunder", "heavyRain", "silence", "heartbeat"] },
-    "phase": { "enum": ["investigation", "report", "ending"] },
-
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "fx": {
+      "enum": [
+        "blackout",
+        "flicker",
+        "rain",
+        "thunder",
+        "heavyRain",
+        "silence",
+        "heartbeat"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "investigation",
+        "report",
+        "ending"
+      ]
+    },
     "condition": {
       "type": "object",
       "oneOf": [
-        { "required": ["all"], "additionalProperties": false, "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
-        { "required": ["any"], "additionalProperties": false, "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
-        { "required": ["not"], "additionalProperties": false, "properties": { "not": { "$ref": "#/$defs/condition" } } },
-        { "required": ["flag"], "additionalProperties": false, "properties": { "flag": { "type": "string" }, "eq": { "$ref": "#/$defs/scalar" } } },
-        { "required": ["counter"], "additionalProperties": false, "properties": { "counter": { "type": "string" }, "gte": { "type": "number" }, "lte": { "type": "number" }, "eq": { "type": "number" } } },
-        { "required": ["hasEvidence"], "additionalProperties": false, "properties": { "hasEvidence": { "$ref": "#/$defs/id" }, "holder": { "enum": ["any", "shared", "p1", "p2"] } } },
-        { "required": ["visited"], "additionalProperties": false, "properties": { "visited": { "$ref": "#/$defs/id" }, "by": { "enum": ["any", "both", "p1", "p2"] } } },
-        { "required": ["talked"], "additionalProperties": false, "properties": { "talked": { "$ref": "#/$defs/id" }, "by": { "enum": ["any", "both", "p1", "p2"] } } },
-        { "required": ["contradicted"], "additionalProperties": false, "properties": { "contradicted": { "$ref": "#/$defs/id" } } },
-        { "required": ["eventFired"], "additionalProperties": false, "properties": { "eventFired": { "$ref": "#/$defs/id" } } },
-        { "required": ["together"], "additionalProperties": false, "properties": { "together": { "const": true } } },
-        { "required": ["at"], "additionalProperties": false, "properties": { "at": { "$ref": "#/$defs/id" }, "who": { "enum": ["actor", "both"] } } },
-        { "required": ["phase"], "additionalProperties": false, "properties": { "phase": { "$ref": "#/$defs/phase" } } }
+        {
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          }
+        },
+        {
+          "required": [
+            "flag"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "flag": {
+              "type": "string"
+            },
+            "eq": {
+              "$ref": "#/$defs/scalar"
+            }
+          }
+        },
+        {
+          "required": [
+            "counter"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "counter": {
+              "type": "string"
+            },
+            "gte": {
+              "type": "number"
+            },
+            "lte": {
+              "type": "number"
+            },
+            "eq": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "required": [
+            "hasEvidence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hasEvidence": {
+              "$ref": "#/$defs/id"
+            },
+            "holder": {
+              "enum": [
+                "any",
+                "shared",
+                "p1",
+                "p2"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "visited"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "visited": {
+              "$ref": "#/$defs/id"
+            },
+            "by": {
+              "enum": [
+                "any",
+                "both",
+                "p1",
+                "p2"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "talked"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "talked": {
+              "$ref": "#/$defs/id"
+            },
+            "by": {
+              "enum": [
+                "any",
+                "both",
+                "p1",
+                "p2"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "contradicted"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "contradicted": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "required": [
+            "eventFired"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "eventFired": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "required": [
+            "together"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "together": {
+              "const": true
+            }
+          }
+        },
+        {
+          "required": [
+            "at"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/id"
+            },
+            "who": {
+              "enum": [
+                "actor",
+                "partner",
+                "both"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "phase"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "phase": {
+              "$ref": "#/$defs/phase"
+            }
+          }
+        },
+        {
+          "required": [
+            "timerExpired"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "timerExpired": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "required": [
+            "timerRunning"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "timerRunning": {
+              "type": "string"
+            }
+          }
+        }
       ]
     },
-
     "endingCondition": {
       "type": "object",
       "anyOf": [
-        { "$ref": "#/$defs/condition" },
-        { "required": ["score"], "additionalProperties": false, "properties": { "score": { "type": "object", "additionalProperties": false, "properties": { "gte": { "type": "number" }, "lte": { "type": "number" } } } } },
-        { "required": ["culpritCorrect"], "additionalProperties": false, "properties": { "culpritCorrect": { "type": "boolean" } } },
-        { "required": ["all"], "additionalProperties": false, "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/endingCondition" } } } },
-        { "required": ["any"], "additionalProperties": false, "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/endingCondition" } } } }
+        {
+          "$ref": "#/$defs/condition"
+        },
+        {
+          "required": [
+            "score"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "score": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "gte": {
+                  "type": "number"
+                },
+                "lte": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "culpritCorrect"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "culpritCorrect": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/endingCondition"
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/endingCondition"
+              }
+            }
+          }
+        }
       ]
     },
-
     "effect": {
       "type": "object",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "oneOf": [
-        { "additionalProperties": false, "required": ["evidence"], "properties": { "type": { "const": "giveEvidence" }, "evidence": { "$ref": "#/$defs/id" }, "to": { "$ref": "#/$defs/target" } } },
-        { "additionalProperties": false, "required": ["evidence"], "properties": { "type": { "const": "shareEvidence" }, "evidence": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["evidence"], "properties": { "type": { "const": "removeEvidence" }, "evidence": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["flag"], "properties": { "type": { "const": "setFlag" }, "flag": { "type": "string" }, "value": { "$ref": "#/$defs/scalar" } } },
-        { "additionalProperties": false, "required": ["counter"], "properties": { "type": { "const": "addCounter" }, "counter": { "type": "string" }, "amount": { "type": "number" } } },
-        { "additionalProperties": false, "required": ["location"], "properties": { "type": { "const": "unlockLocation" }, "location": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["location"], "properties": { "type": { "const": "lockLocation" }, "location": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["npc", "to"], "properties": { "type": { "const": "moveNpc" }, "npc": { "$ref": "#/$defs/id" }, "to": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] } } },
-        { "additionalProperties": false, "required": ["testimony"], "properties": { "type": { "const": "unlockTestimony" }, "testimony": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["scene"], "properties": { "type": { "const": "playScene" }, "scene": { "type": "string" }, "to": { "$ref": "#/$defs/target" } } },
-        { "additionalProperties": false, "required": ["text"], "properties": { "type": { "const": "message" }, "text": { "$ref": "#/$defs/text" }, "to": { "$ref": "#/$defs/target" }, "style": { "enum": ["normal", "whisper", "system", "scare"] } } },
-        { "additionalProperties": false, "required": ["event"], "properties": { "type": { "const": "fireEvent" }, "event": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["fx"], "properties": { "type": { "const": "environment" }, "fx": { "$ref": "#/$defs/fx" }, "location": { "$ref": "#/$defs/id" }, "duration": { "type": "number", "minimum": 0 } } },
-        { "additionalProperties": false, "required": ["who", "to"], "properties": { "type": { "const": "movePlayer" }, "who": { "$ref": "#/$defs/target" }, "to": { "$ref": "#/$defs/id" } } },
-        { "additionalProperties": false, "required": ["danger", "who"], "properties": { "type": { "const": "danger" }, "danger": { "$ref": "#/$defs/id" }, "who": { "$ref": "#/$defs/target" } } },
-        { "additionalProperties": false, "required": ["phase"], "properties": { "type": { "const": "setPhase" }, "phase": { "$ref": "#/$defs/phase" } } }
+        {
+          "additionalProperties": false,
+          "required": [
+            "evidence"
+          ],
+          "properties": {
+            "type": {
+              "const": "giveEvidence"
+            },
+            "evidence": {
+              "$ref": "#/$defs/id"
+            },
+            "to": {
+              "$ref": "#/$defs/target"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "evidence"
+          ],
+          "properties": {
+            "type": {
+              "const": "shareEvidence"
+            },
+            "evidence": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "evidence"
+          ],
+          "properties": {
+            "type": {
+              "const": "removeEvidence"
+            },
+            "evidence": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "flag"
+          ],
+          "properties": {
+            "type": {
+              "const": "setFlag"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/scalar"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "counter"
+          ],
+          "properties": {
+            "type": {
+              "const": "addCounter"
+            },
+            "counter": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "location"
+          ],
+          "properties": {
+            "type": {
+              "const": "unlockLocation"
+            },
+            "location": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "location"
+          ],
+          "properties": {
+            "type": {
+              "const": "lockLocation"
+            },
+            "location": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "npc",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "moveNpc"
+            },
+            "npc": {
+              "$ref": "#/$defs/id"
+            },
+            "to": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "testimony"
+          ],
+          "properties": {
+            "type": {
+              "const": "unlockTestimony"
+            },
+            "testimony": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "scene"
+          ],
+          "properties": {
+            "type": {
+              "const": "playScene"
+            },
+            "scene": {
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/target"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "message"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "to": {
+              "$ref": "#/$defs/target"
+            },
+            "style": {
+              "enum": [
+                "normal",
+                "whisper",
+                "system",
+                "scare"
+              ]
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ],
+          "properties": {
+            "type": {
+              "const": "fireEvent"
+            },
+            "event": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "fx"
+          ],
+          "properties": {
+            "type": {
+              "const": "environment"
+            },
+            "fx": {
+              "$ref": "#/$defs/fx"
+            },
+            "location": {
+              "$ref": "#/$defs/id"
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "who",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "movePlayer"
+            },
+            "who": {
+              "$ref": "#/$defs/target"
+            },
+            "to": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "danger",
+            "who"
+          ],
+          "properties": {
+            "type": {
+              "const": "danger"
+            },
+            "danger": {
+              "$ref": "#/$defs/id"
+            },
+            "who": {
+              "$ref": "#/$defs/target"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "phase"
+          ],
+          "properties": {
+            "type": {
+              "const": "setPhase"
+            },
+            "phase": {
+              "$ref": "#/$defs/phase"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "timer",
+            "seconds"
+          ],
+          "properties": {
+            "type": {
+              "const": "startTimer"
+            },
+            "timer": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "timer"
+          ],
+          "properties": {
+            "type": {
+              "const": "clearTimer"
+            },
+            "timer": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "success"
+          ],
+          "properties": {
+            "type": {
+              "const": "resolveDanger"
+            },
+            "success": {
+              "type": "boolean"
+            }
+          }
+        }
       ]
     },
-    "effects": { "type": "array", "items": { "$ref": "#/$defs/effect" } },
-
-    "meta": {
-      "type": "object",
-      "required": ["id", "title", "synopsis", "estimatedMinutes", "difficulty", "version"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "title": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "subtitle": { "type": "string", "maxLength": 60 },
-        "synopsis": { "type": "string", "minLength": 1, "maxLength": 400 },
-        "estimatedMinutes": { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "minItems": 2, "maxItems": 2 },
-        "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
-        "tags": { "type": "array", "items": { "type": "string" } },
-        "contentWarnings": { "type": "array", "items": { "type": "string" } },
-        "cover": { "type": "string" },
-        "author": { "type": "string" },
-        "version": { "type": "integer", "minimum": 1 }
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/effect"
       }
     },
-
-    "setup": {
+    "meta": {
       "type": "object",
-      "required": ["startLocation"],
+      "required": [
+        "id",
+        "title",
+        "synopsis",
+        "estimatedMinutes",
+        "difficulty",
+        "version"
+      ],
       "additionalProperties": false,
       "properties": {
-        "startLocation": { "$ref": "#/$defs/id" },
-        "openingScene": { "type": "string" },
-        "initialFlags": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scalar" } },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "synopsis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "estimatedMinutes": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "difficulty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contentWarnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cover": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "order": {
+          "type": "number"
+        },
+        "badge": {
+          "type": "string",
+          "maxLength": 10
+        }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "required": [
+        "startLocation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startLocation": {
+          "$ref": "#/$defs/id"
+        },
+        "openingScene": {
+          "type": "string"
+        },
+        "initialFlags": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/scalar"
+          }
+        },
         "initialEvidence": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "both": { "$ref": "#/$defs/idList" }, "p1": { "$ref": "#/$defs/idList" }, "p2": { "$ref": "#/$defs/idList" } }
+          "properties": {
+            "both": {
+              "$ref": "#/$defs/idList"
+            },
+            "p1": {
+              "$ref": "#/$defs/idList"
+            },
+            "p2": {
+              "$ref": "#/$defs/idList"
+            }
+          }
         },
         "briefing": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "both": { "type": "string" }, "p1": { "type": "string" }, "p2": { "type": "string" } }
+          "properties": {
+            "both": {
+              "type": "string"
+            },
+            "p1": {
+              "type": "string"
+            },
+            "p2": {
+              "type": "string"
+            }
+          }
         }
       }
     },
-
     "location": {
       "type": "object",
-      "required": ["id", "name", "description", "background", "exits", "objects"],
+      "required": [
+        "id",
+        "name",
+        "description",
+        "background",
+        "exits",
+        "objects"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "description": { "$ref": "#/$defs/text" },
-        "background": { "type": "string" },
-        "ambience": { "type": "array", "items": { "$ref": "#/$defs/fx" } },
-        "exits": { "$ref": "#/$defs/idList" },
-        "locked": { "type": "boolean" },
-        "unlockWhen": { "$ref": "#/$defs/condition" },
-        "dark": { "type": "boolean" },
-        "objects": { "type": "array", "items": { "$ref": "#/$defs/object" } }
-      }
-    },
-
-    "object": {
-      "type": "object",
-      "required": ["id", "name", "sprite", "pos", "interactions"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "sprite": { "type": "string" },
-        "pos": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
-        "visibleWhen": { "$ref": "#/$defs/condition" },
-        "interactions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/interaction" } }
-      }
-    },
-
-    "interaction": {
-      "type": "object",
-      "required": ["id", "label", "text"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "label": { "type": "string" },
-        "requires": { "$ref": "#/$defs/condition" },
-        "mode": { "enum": ["solo", "together"] },
-        "once": { "type": "boolean" },
-        "text": { "$ref": "#/$defs/text" },
-        "effects": { "$ref": "#/$defs/effects" },
-        "lockedText": { "$ref": "#/$defs/text" }
-      }
-    },
-
-    "evidence": {
-      "type": "object",
-      "required": ["id", "name", "icon", "category", "description"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "icon": { "type": "string" },
-        "category": { "enum": ["item", "document", "photo", "testimony", "record", "other"] },
-        "description": { "type": "string" },
-        "details": { "type": "string" }
-      }
-    },
-
-    "combination": {
-      "type": "object",
-      "required": ["id", "inputs", "text", "effects"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "inputs": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/id" } },
-        "where": { "enum": ["shared", "any"] },
-        "text": { "$ref": "#/$defs/text" },
-        "effects": { "$ref": "#/$defs/effects" }
-      }
-    },
-
-    "npc": {
-      "type": "object",
-      "required": ["id", "name", "sprite", "profile", "location", "dialogue"],
-      "additionalProperties": false,
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "sprite": { "type": "string" },
-        "portrait": { "type": "string" },
-        "profile": { "type": "string" },
-        "location": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
-        "suspect": { "type": "boolean" },
-        "dialogue": {
-          "type": "object",
-          "required": ["start", "nodes"],
-          "additionalProperties": false,
-          "properties": {
-            "start": { "type": "string" },
-            "nodes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dialogueNode" } }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "background": {
+          "type": "string"
+        },
+        "ambience": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fx"
           }
         },
-        "testimonies": { "type": "array", "items": { "$ref": "#/$defs/testimony" } },
+        "exits": {
+          "$ref": "#/$defs/idList"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "unlockWhen": {
+          "$ref": "#/$defs/condition"
+        },
+        "dark": {
+          "type": "boolean"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/object"
+          }
+        },
+        "hidden": {
+          "type": "boolean"
+        }
+      }
+    },
+    "object": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "sprite",
+        "pos",
+        "interactions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sprite": {
+          "type": "string"
+        },
+        "pos": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/condition"
+        },
+        "interactions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/interaction"
+          }
+        }
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "requires": {
+          "$ref": "#/$defs/condition"
+        },
+        "mode": {
+          "enum": [
+            "solo",
+            "together"
+          ]
+        },
+        "once": {
+          "type": "boolean"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "effects": {
+          "$ref": "#/$defs/effects"
+        },
+        "lockedText": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "icon",
+        "category",
+        "description"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "item",
+            "document",
+            "photo",
+            "testimony",
+            "record",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "details": {
+          "type": "string"
+        }
+      }
+    },
+    "combination": {
+      "type": "object",
+      "required": [
+        "id",
+        "inputs",
+        "text",
+        "effects"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "where": {
+          "enum": [
+            "shared",
+            "any"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "effects": {
+          "$ref": "#/$defs/effects"
+        }
+      }
+    },
+    "npc": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "sprite",
+        "profile",
+        "location",
+        "dialogue"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sprite": {
+          "type": "string"
+        },
+        "portrait": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "location": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "suspect": {
+          "type": "boolean"
+        },
+        "dialogue": {
+          "type": "object",
+          "required": [
+            "start",
+            "nodes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "nodes": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/dialogueNode"
+              }
+            }
+          }
+        },
+        "testimonies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testimony"
+          }
+        },
         "presentReactions": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["evidence", "text"],
+            "required": [
+              "evidence",
+              "text"
+            ],
             "additionalProperties": false,
             "properties": {
-              "evidence": { "$ref": "#/$defs/id" },
-              "requires": { "$ref": "#/$defs/condition" },
-              "text": { "$ref": "#/$defs/text" },
-              "effects": { "$ref": "#/$defs/effects" }
+              "evidence": {
+                "$ref": "#/$defs/id"
+              },
+              "requires": {
+                "$ref": "#/$defs/condition"
+              },
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "effects": {
+                "$ref": "#/$defs/effects"
+              }
             }
           }
         },
-        "defaultPresentText": { "type": "string" }
+        "defaultPresentText": {
+          "type": "string"
+        }
       }
     },
-
     "dialogueNode": {
       "type": "object",
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "additionalProperties": false,
       "properties": {
-        "speaker": { "type": "string" },
-        "text": { "$ref": "#/$defs/text" },
-        "effects": { "$ref": "#/$defs/effects" },
-        "next": { "type": "string" },
+        "speaker": {
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "effects": {
+          "$ref": "#/$defs/effects"
+        },
+        "next": {
+          "type": "string"
+        },
         "choices": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["label", "next"],
+            "required": [
+              "label",
+              "next"
+            ],
             "additionalProperties": false,
             "properties": {
-              "label": { "type": "string" },
-              "next": { "type": ["string", "null"] },
-              "requires": { "$ref": "#/$defs/condition" },
-              "effects": { "$ref": "#/$defs/effects" }
+              "label": {
+                "type": "string"
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requires": {
+                "$ref": "#/$defs/condition"
+              },
+              "effects": {
+                "$ref": "#/$defs/effects"
+              }
             }
           }
         }
       }
     },
-
     "testimony": {
       "type": "object",
-      "required": ["id", "statement", "contradictedBy"],
+      "required": [
+        "id",
+        "statement",
+        "contradictedBy"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "statement": { "type": "string" },
-        "availableWhen": { "$ref": "#/$defs/condition" },
-        "contradictedBy": { "$ref": "#/$defs/idList" },
-        "onContradict": { "$ref": "#/$defs/textEffects" },
-        "onWrong": { "$ref": "#/$defs/textEffects" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "availableWhen": {
+          "$ref": "#/$defs/condition"
+        },
+        "contradictedBy": {
+          "$ref": "#/$defs/idList"
+        },
+        "onContradict": {
+          "$ref": "#/$defs/textEffects"
+        },
+        "onWrong": {
+          "$ref": "#/$defs/textEffects"
+        }
       }
     },
     "textEffects": {
       "type": "object",
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "additionalProperties": false,
-      "properties": { "text": { "$ref": "#/$defs/text" }, "effects": { "$ref": "#/$defs/effects" } }
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "effects": {
+          "$ref": "#/$defs/effects"
+        }
+      }
     },
-
     "scene": {
       "type": "object",
-      "required": ["lines"],
+      "required": [
+        "lines"
+      ],
       "additionalProperties": false,
       "properties": {
         "lines": {
@@ -306,111 +1317,370 @@
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": ["text"],
+            "required": [
+              "text"
+            ],
             "additionalProperties": false,
-            "properties": { "speaker": { "type": "string" }, "text": { "$ref": "#/$defs/text" }, "fx": { "$ref": "#/$defs/fx" } }
+            "properties": {
+              "speaker": {
+                "type": "string"
+              },
+              "text": {
+                "$ref": "#/$defs/text"
+              },
+              "fx": {
+                "$ref": "#/$defs/fx"
+              }
+            }
           }
         },
-        "effects": { "$ref": "#/$defs/effects" }
+        "effects": {
+          "$ref": "#/$defs/effects"
+        }
       }
     },
-
     "event": {
       "type": "object",
-      "required": ["id", "trigger", "effects"],
+      "required": [
+        "id",
+        "trigger",
+        "effects"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "trigger": {
           "type": "object",
           "oneOf": [
-            { "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "condition" } } },
-            { "additionalProperties": false, "required": ["type", "count"], "properties": { "type": { "const": "actions" }, "count": { "type": "integer", "minimum": 1 } } },
-            { "additionalProperties": false, "required": ["type", "location"], "properties": { "type": { "const": "enter" }, "location": { "$ref": "#/$defs/id" } } },
-            { "additionalProperties": false, "required": ["type", "seconds"], "properties": { "type": { "const": "timer" }, "seconds": { "type": "integer", "minimum": 1 } } }
+            {
+              "additionalProperties": false,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "condition"
+                }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "count"
+              ],
+              "properties": {
+                "type": {
+                  "const": "actions"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "location"
+              ],
+              "properties": {
+                "type": {
+                  "const": "enter"
+                },
+                "location": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "seconds"
+              ],
+              "properties": {
+                "type": {
+                  "const": "timer"
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
           ]
         },
-        "when": { "$ref": "#/$defs/condition" },
-        "once": { "type": "boolean" },
-        "effects": { "$ref": "#/$defs/effects" }
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
+        "once": {
+          "type": "boolean"
+        },
+        "effects": {
+          "$ref": "#/$defs/effects"
+        }
       }
     },
-
     "danger": {
       "type": "object",
-      "required": ["id", "title", "victimText", "rescuerText", "timeLimit", "rescue", "onSuccess", "onFail"],
+      "required": [
+        "id",
+        "title",
+        "victimText",
+        "rescuerText",
+        "timeLimit",
+        "rescue",
+        "onSuccess",
+        "onFail"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "title": { "type": "string" },
-        "victimText": { "type": "string" },
-        "rescuerText": { "type": "string" },
-        "timeLimit": { "type": "integer", "minimum": 10 },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "victimText": {
+          "type": "string"
+        },
+        "rescuerText": {
+          "type": "string"
+        },
+        "timeLimit": {
+          "type": "integer",
+          "minimum": 10
+        },
         "rescue": {
           "type": "object",
-          "required": ["location", "label"],
+          "required": [
+            "location",
+            "label"
+          ],
           "additionalProperties": false,
-          "properties": { "location": { "$ref": "#/$defs/id" }, "label": { "type": "string" }, "requires": { "$ref": "#/$defs/condition" } }
+          "properties": {
+            "location": {
+              "$ref": "#/$defs/id"
+            },
+            "label": {
+              "type": "string"
+            },
+            "requires": {
+              "$ref": "#/$defs/condition"
+            }
+          }
         },
         "victimActions": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["label", "text"],
+            "required": [
+              "label",
+              "text"
+            ],
             "additionalProperties": false,
-            "properties": { "label": { "type": "string" }, "text": { "type": "string" }, "addSeconds": { "type": "integer" } }
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "addSeconds": {
+                "type": "integer"
+              },
+              "effects": {
+                "$ref": "#/$defs/effects"
+              }
+            }
           }
         },
-        "onSuccess": { "$ref": "#/$defs/effects" },
-        "onFail": { "$ref": "#/$defs/effects" }
-      }
-    },
-
-    "reportOption": {
-      "type": "object",
-      "required": ["id", "text"],
-      "additionalProperties": false,
-      "properties": { "id": { "$ref": "#/$defs/id" }, "text": { "type": "string" } }
-    },
-    "report": {
-      "type": "object",
-      "required": ["culprit", "motive", "truth", "keyEvidence"],
-      "additionalProperties": false,
-      "properties": {
-        "culprit": { "type": "object", "required": ["prompt", "options"], "additionalProperties": false, "properties": { "prompt": { "type": "string" }, "options": { "$ref": "#/$defs/idList" } } },
-        "motive": { "type": "object", "required": ["prompt", "options"], "additionalProperties": false, "properties": { "prompt": { "type": "string" }, "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/reportOption" } } } },
-        "truth": { "type": "object", "required": ["prompt", "options"], "additionalProperties": false, "properties": { "prompt": { "type": "string" }, "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/reportOption" } } } },
-        "keyEvidence": { "type": "object", "required": ["prompt", "pick"], "additionalProperties": false, "properties": { "prompt": { "type": "string" }, "pick": { "type": "integer", "minimum": 1, "maximum": 5 } } }
-      }
-    },
-
-    "solution": {
-      "type": "object",
-      "required": ["culprit", "motive", "truth", "keyEvidence"],
-      "additionalProperties": false,
-      "properties": {
-        "culprit": { "$ref": "#/$defs/id" },
-        "motive": { "$ref": "#/$defs/id" },
-        "truth": { "$ref": "#/$defs/id" },
-        "keyEvidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
-        "weights": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": { "culprit": { "type": "number" }, "motive": { "type": "number" }, "truth": { "type": "number" }, "keyEvidence": { "type": "number" } }
+        "onSuccess": {
+          "$ref": "#/$defs/effects"
+        },
+        "onFail": {
+          "$ref": "#/$defs/effects"
         }
       }
     },
-
-    "ending": {
+    "reportOption": {
       "type": "object",
-      "required": ["id", "title", "priority", "when", "scene"],
+      "required": [
+        "id",
+        "text"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "title": { "type": "string" },
-        "priority": { "type": "integer" },
-        "when": { "$ref": "#/$defs/endingCondition" },
-        "scene": { "type": "string" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "culprit",
+        "motive",
+        "truth",
+        "keyEvidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "culprit": {
+          "type": "object",
+          "required": [
+            "prompt",
+            "options"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "options": {
+              "$ref": "#/$defs/idList"
+            }
+          }
+        },
+        "motive": {
+          "type": "object",
+          "required": [
+            "prompt",
+            "options"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/reportOption"
+              }
+            }
+          }
+        },
+        "truth": {
+          "type": "object",
+          "required": [
+            "prompt",
+            "options"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/reportOption"
+              }
+            }
+          }
+        },
+        "keyEvidence": {
+          "type": "object",
+          "required": [
+            "prompt",
+            "pick"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "pick": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          }
+        }
+      }
+    },
+    "solution": {
+      "type": "object",
+      "required": [
+        "culprit",
+        "motive",
+        "truth",
+        "keyEvidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "culprit": {
+          "$ref": "#/$defs/id"
+        },
+        "motive": {
+          "$ref": "#/$defs/id"
+        },
+        "truth": {
+          "$ref": "#/$defs/id"
+        },
+        "keyEvidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "culprit": {
+              "type": "number"
+            },
+            "motive": {
+              "type": "number"
+            },
+            "truth": {
+              "type": "number"
+            },
+            "keyEvidence": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "ending": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "priority",
+        "when",
+        "scene"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "when": {
+          "$ref": "#/$defs/endingCondition"
+        },
+        "scene": {
+          "type": "string"
+        }
       }
     }
   }

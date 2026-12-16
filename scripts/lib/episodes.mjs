@@ -75,6 +75,8 @@ export function checkEpisode(folder, ep) {
     if (id === null || id === undefined) return;
     if (!ids[kind].has(id)) errors.push(`${path}: 존재하지 않는 ${kind} "${id}"`);
   };
+  const timersStarted = new Set();
+  const timersUsed = [];
   const obtainable = new Set([...(ep.setup.initialEvidence?.both ?? []), ...(ep.setup.initialEvidence?.p1 ?? []), ...(ep.setup.initialEvidence?.p2 ?? [])]);
   const unlockable = new Set();
 
@@ -96,6 +98,8 @@ export function checkEpisode(folder, ep) {
         case 'environment': need('location', node.location, path); break;
         case 'movePlayer': need('location', node.to, path); break;
         case 'danger': need('danger', node.danger, path); break;
+        case 'startTimer': timersStarted.add(node.timer); break;
+        case 'clearTimer': timersUsed.push([node.timer, path]); break;
       }
     }
     // 조건식
@@ -105,6 +109,8 @@ export function checkEpisode(folder, ep) {
     if ('talked' in node) need('npc', node.talked, path);
     if ('contradicted' in node) need('testimony', node.contradicted, path);
     if ('eventFired' in node) need('event', node.eventFired, path);
+    if ('timerExpired' in node) timersUsed.push([node.timerExpired, path]);
+    if ('timerRunning' in node) timersUsed.push([node.timerRunning, path]);
 
     for (const [k, v] of Object.entries(node)) walk(v, `${path}.${k}`);
   };
@@ -140,6 +146,8 @@ export function checkEpisode(folder, ep) {
   if (!ep.report.motive.options.some((o) => o.id === s.motive)) errors.push(`solution.motive "${s.motive}" 이 선택지에 없습니다.`);
   if (!ep.report.truth.options.some((o) => o.id === s.truth)) errors.push(`solution.truth "${s.truth}" 이 선택지에 없습니다.`);
   s.keyEvidence.forEach((e) => need('evidence', e, 'solution.keyEvidence'));
+
+  for (const [t, path] of timersUsed) if (!timersStarted.has(t)) errors.push(`${path}: 시작되지 않는 타이머 "${t}"`);
 
   // ── 경고 (플레이 불가능하지는 않지만 의심스러운 것)
   for (const e of ep.evidence) if (!obtainable.has(e.id)) warnings.push(`증거 "${e.id}" 를 얻는 방법이 없습니다.`);

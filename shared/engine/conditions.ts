@@ -3,6 +3,11 @@ import type { GameState } from './types.ts';
 
 export const other = (s: Seat): Seat => (s === 'p1' ? 'p2' : 'p1');
 
+/** 조건식이 참고하는 '현재 시각' — 엔진이 행동을 처리할 때 설정 (순수 함수 유지를 위해 주입식) */
+let clock = 0;
+export const setClock = (t: number) => void (clock = t);
+const now = () => clock;
+
 /** 좌석별 텍스트 → 해당 좌석에게 보일 문장 (없으면 빈 문자열) */
 export function resolveText(text: Text | undefined, seat: Seat): string {
   if (!text) return '';
@@ -55,8 +60,18 @@ export function evaluate(c: Condition | undefined, ep: Episode, state: GameState
   if ('at' in c) {
     return c.who === 'both'
       ? state.players.p1.location === c.at && state.players.p2.location === c.at
-      : state.players[actor].location === c.at;
+      : c.who === 'partner'
+        ? state.players[other(actor)].location === c.at
+        : state.players[actor].location === c.at;
   }
   if ('phase' in c) return state.phase === c.phase;
+  if ('timerExpired' in c) {
+    const t = state.timers?.[c.timerExpired];
+    return !!t && now() >= t.deadline;
+  }
+  if ('timerRunning' in c) {
+    const t = state.timers?.[c.timerRunning];
+    return !!t && now() < t.deadline;
+  }
   return false;
 }

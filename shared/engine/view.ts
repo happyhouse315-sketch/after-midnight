@@ -3,7 +3,7 @@
  * 들어가지 않는 것: 미발견 증거, 상대의 개인 수첩, 효과·조건 규칙, 조합 결과, 정답, 상대만 본 텍스트
  */
 import type { Episode, Seat } from '../episode.ts';
-import { evaluate, isAccessible, other, resolveText } from './conditions.ts';
+import { evaluate, isAccessible, other, resolveText, setClock } from './conditions.ts';
 import { normalize, testimonyAvailable } from './engine.ts';
 import type { EvidenceCard, GameState, PlayerView, ViewDanger, ViewReport, ViewResult, ViewTestimony } from './types.ts';
 
@@ -11,6 +11,7 @@ const VIEW_LOG = 150;
 
 export function buildView(ep: Episode, state: GameState, seat: Seat, now: number): PlayerView {
   const s = normalize(structuredClone(state));
+  setClock(now);
   const me = s.players[seat];
   const pSeat = other(seat);
   const partner = s.players[pSeat];
@@ -22,8 +23,13 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
     return ev ? { ...ev, shared } : null;
   };
 
+  // 숨겨진 방은 열리기 전까지 존재 자체를 알려주지 않음
+  const shown = (id: string) => {
+    const l = ep.locations.find((x) => x.id === id);
+    return !(l?.hidden && !isAccessible(ep, s, id, seat));
+  };
   // 지도: 두 사람 중 누군가 가본 곳 + 지금 장소에서 이어진 곳
-  const known = new Set([...me.visited, ...partner.visited, ...loc.exits, partner.location]);
+  const known = new Set([...me.visited, ...partner.visited, ...loc.exits.filter(shown), partner.location]);
 
   return {
     episodeId: ep.meta.id,
@@ -65,7 +71,7 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
       npcs: ep.npcs
         .filter((n) => s.npcLocations[n.id] === loc.id)
         .map((n) => ({ id: n.id, name: n.name, sprite: n.sprite, profile: n.profile })),
-      exits: loc.exits.map((id) => ({ id, name: locById(id).name, accessible: isAccessible(ep, s, id, seat) })),
+      exits: loc.exits.filter(shown).map((id) => ({ id, name: locById(id).name, accessible: isAccessible(ep, s, id, seat) })),
     },
     map: ep.locations
       .filter((l) => known.has(l.id))
@@ -85,6 +91,10 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
     danger: dangerView(ep, s, seat),
     report: s.phase === 'report' || s.phase === 'ending' ? reportView(ep, s) : null,
     result: s.phase === 'ending' && s.result ? resultView(ep, s) : null,
+    // 이름표(label)가 있고 아직 안 끝난 타이머만 화면에 표시
+    timers: Object.entries(s.timers)
+      .filter(([, t]) => t.label && t.deadline > now && s.phase === 'investigation')
+      .map(([id, t]) => ({ id, label: t.label!, deadline: t.deadline })),
   };
 }
 

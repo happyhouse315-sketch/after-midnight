@@ -10,7 +10,8 @@ scenarios/
 
 1. `ep00-tutorial/episode.json`을 복사해서 시작하세요. (모든 기능이 한 번씩 들어 있는 예시입니다.)
 2. `npm run validate`를 실행하면 형식 오류, 없는 id 참조, 얻을 수 없는 증거, 갈 수 없는 장소를 알려줍니다.
-3. main 브랜치에 push하면 GitHub Actions가 검증한 뒤 Supabase에 업로드합니다. 앱을 다시 배포하지 않아도 로비에 바로 나타납니다.
+3. **공개해도 되는 시나리오(튜토리얼)**는 main 브랜치에 push하면 GitHub Actions가 검증한 뒤 Supabase에 업로드합니다.
+4. **🔒 본편처럼 정답을 숨겨야 하는 시나리오**는 저장소에 올리지 마세요(`.gitignore`가 막아 둠). 내 컴퓨터에서 `npm run sync:episodes`(또는 `EP01_업로드.bat`)로 Supabase에 직접 올립니다. 앱을 다시 배포하지 않아도 로비에 바로 나타납니다.
 
 VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 표시가 됩니다.
 
@@ -80,6 +81,8 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 | 함께 있음 | `{ "together": true }` | 두 사람이 같은 장소 |
 | 위치 | `{ "at": "office", "who": "both" }` | `who`: actor(기본)·both |
 | 단계 | `{ "phase": "investigation" }` | |
+| 타이머 | `{ "timerExpired": "kang" }` / `{ "timerRunning": "kang" }` | `startTimer`로 시작한 타이머 |
+| 상대 위치 | `{ "at": "yard", "who": "partner" }` | `who`: actor(기본)·partner·both |
 
 ---
 
@@ -104,6 +107,9 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 | `movePlayer` | `who`, `to` | 강제 이동 (납치 연출 등) |
 | `danger` | `danger`, `who` | 구조 이벤트 시작 |
 | `setPhase` | `phase` | report로 바꾸면 보고서 단계 |
+| `startTimer` | `timer`, `seconds`, `label?` | 제한 시간 시작. `label`이 있으면 화면에 카운트다운 |
+| `clearTimer` | `timer` | 타이머 해제 (예: 구출 성공) |
+| `resolveDanger` | `success` | 진행 중인 구조 이벤트를 강제로 끝냄 (NPC가 대신 구해줄 때) |
 
 ---
 
@@ -149,6 +155,12 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 
 - **혼자 조사**(`mode` 생략): 결과 텍스트와 증거는 조사한 사람만 받고, 상대에게는 "○○ 수사관이 △△을(를) 조사했다"는 알림만 갑니다.
 - **함께 조사**(`"mode": "together"`): 두 사람이 같은 장소에 있어야 하고, 결과는 두 사람 모두에게 갑니다. 선택지에 `함께` 표시가 붙습니다.
+
+### 숨겨진 방
+장소에 `"locked": true, "hidden": true`를 주면 열리기 전까지 **출구 목록과 지도에 아예 나타나지 않습니다.** (EP.01의 307호)
+
+### 목록 순서와 배지
+`meta.order`(작을수록 위)와 `meta.badge`(예: `본편`, `튜토리얼`)로 사건 목록을 정리합니다.
 
 ## 6. NPC 심문
 

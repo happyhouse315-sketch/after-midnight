@@ -42,6 +42,61 @@ export const OBJECT_SPRITES: Record<string, string[]> = {
     '..OdDDDDDDDDdO..', '..OddddddddddO..', '..OdDDDDDDDDdO..', '..OdD......DdO..', '..OdD.....MDdO..',
     '..OdD......DdO..', '..OdDDDDDDDDdO..', '..OddddddddddO..', '..OdDDDDDDDDdO..', '..OddddddddddO..', '..OOOOOOOOOOOO..',
   ],
+  paper: [
+    '................', '................', '................', '................', '................', '................',
+    '................', '.....OOOOOO.....', '.....OYYYYO.....', '.....OYyyYO.....', '.....OYYYYO.....',
+    '.....OYyyYO.....', '.....OYYYYO.....', '.....OYyYYO.....', '.....OOOOOO.....', '................',
+  ],
+  notebook: [
+    '................', '................', '................', '................', '................', '................',
+    '....OOOOOOOO....', '....ORRRRRRO....', '....ORYYYYRO....', '....ORRRRRRO....', '....ORRRRRRO....',
+    '....ORRRRRRO....', '....ORRRRRRO....', '....OOOOOOOO....', '................', '................',
+  ],
+  body: [
+    '................', '................', '................', '................', '................', '................',
+    '................', '................', '................', '................', '..yyY...........',
+    '.yYYYWWWWWWWW...', 'OyYYWWWWWWWWWWO.', 'OWWWWWWWWWWWWWWO', '.OOOOOOOOOOOOOO.', '................',
+  ],
+  cabinet: [
+    '..OOOOOOOOOOOO..', '..OkkkkkkkkkkO..', '..OkKKKKKKKKkO..', '..OkKKKMMKKKkO..', '..OkkkkkkkkkkO..',
+    '..OkKKKKKKKKkO..', '..OkKKKMMKKKkO..', '..OkkkkkkkkkkO..', '..OkKKKKKKKKkO..', '..OkKKKMMKKKkO..',
+    '..OkkkkkkkkkkO..', '..OkKKKKKKKKkO..', '..OkKKKMMKKKkO..', '..OkkkkkkkkkkO..', '..OkkkkkkkkkkO..', '..OOOOOOOOOOOO..',
+  ],
+  safe: [
+    '................', '................', '................', '................', '................',
+    '..OOOOOOOOOO....', '..OkkkkkkkkO.O..', '..Ok......kOMO..', '..Ok......kO.O..', '..Ok......kOMO..',
+    '..Ok......kO.O..', '..OkkkkkkkkOMO..', '..OOOOOOOOOOOO..', '..O..........O..', '................', '................',
+  ],
+  breaker: [
+    '................', '................', '................', '....OOOOOOOO....', '....OkkkkkkO....',
+    '....OkOOOOkO....', '....OkOMMOkO....', '....OkOMMOkO....', '....OkOggOkO....', '....OkOOOOkO....',
+    '....OkkkkkkO....', '....OOOOOOOO....', '................', '................', '................', '................',
+  ],
+  bag: [
+    '................', '................', '................', '................', '................', '................',
+    '......OOOO......', '.....OF..FO.....', '....OOOOOOOO....', '....OFFFFFFO....', '....OFffffFO....',
+    '....OFFFFFFO....', '....OFFFFFFO....', '....OOOOOOOO....', '................', '................',
+  ],
+  stain: [
+    '................', '................', '................', '................', '................', '................',
+    '................', '........R.......', '.......RRR......', '......RRRRR.....', '.......RRRR.....',
+    '........RR......', '................', '................', '................', '................',
+  ],
+  bed: [
+    '................', '................', '................', '................', '................', '................',
+    '................', '.yyy............', '.yYYOOOOOOOOOOO.', 'OOOOkkkkkkkkkkkO', 'OMMMMMMMMMMMMMMO',
+    'OMMMMMMMMMMMMMMO', 'OOOOOOOOOOOOOOOO', '.O............O.', '.O............O.', '.O............O.',
+  ],
+  brick: [
+    'OOOOOOOOOOOOOOOO', 'ORRRRRROdRRRRRRO', 'OOOOOOOOOOOOOOOO', 'ORRRdRRRRRRORRRO', 'OOOOOOOOOOOOOOOO',
+    'ORRRRRROdRRRRRRO', 'OOOOOOOOOOOOOOOO', 'ORRRdRRRRRRORRRO', 'OOOOOOOOOOOOOOOO', 'ORRRRRROdRRRRRRO',
+    'OOOOOOOOOOOOOOOO', 'ORRRdRRRRRRORRRO', 'OOOOOOOOOOOOOOOO', 'ORRRRRROdRRRRRRO', 'OOOOOOOOOOOOOOOO', 'ORRRdRRRRRRORRRO',
+  ],
+  hammer: [
+    '................', '................', '................', '................', '................',
+    '..OOOOO.........', '..OKKKO.........', '..OKkKOOOOOOOOO.', '..OKkKODDDDDDDO.', '..OKkKOOOOOOOOO.',
+    '..OKKKO.........', '..OOOOO.........', '................', '................', '................', '................',
+  ],
   // 모르는 키: 반짝이는 단서 표시
   default: [
     '................', '................', '................', '................', '................', '................',
@@ -67,6 +122,11 @@ export const NPC_LOOKS: Record<string, Appearance> = {
   guard: { hair: 'slick', hairColor: 3, skin: 1, coat: 'jacket', coatColor: 2, tieColor: 3, accessory: 'hat' },
   cleaner: { hair: 'long', hairColor: 1, skin: 2, coat: 'jacket', coatColor: 3, tieColor: 2, accessory: 'none' },
   doctor: { hair: 'short', hairColor: 4, skin: 0, coat: 'long', coatColor: 5, tieColor: 1, accessory: 'glasses' },
+  // EP.01
+  choi: { hair: 'slick', hairColor: 0, skin: 2, coat: 'jacket', coatColor: 3, tieColor: 4, accessory: 'none' },
+  kang: { hair: 'slick', hairColor: 4, skin: 0, coat: 'long', coatColor: 5, tieColor: 0, accessory: 'glasses' },
+  yoon: { hair: 'long', hairColor: 0, skin: 0, coat: 'long', coatColor: 2, tieColor: 3, accessory: 'scarf' },
+  lee: { hair: 'swept', hairColor: 1, skin: 1, coat: 'jacket', coatColor: 2, tieColor: 1, accessory: 'none' },
 };
 
 export function npcLook(key: string): Appearance {

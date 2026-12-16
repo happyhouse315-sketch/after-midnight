@@ -5,7 +5,7 @@ import { useGame } from './useGame';
 import { SceneView } from './SceneView';
 import { DialogBox } from './DialogBox';
 import { ChatPanel, EvidenceList, LogPanel, MapPanel } from './Panels';
-import { DangerBanner, EvidencePicker, ReportForm, ResultCard, TestimonyList } from './GameUI';
+import { DangerBanner, EvidencePicker, ReportForm, ResultCard, TestimonyList, TimerChips } from './GameUI';
 import { evidenceIcon } from './art/sprites';
 import { Modal, PixelButton, SoundToggle, Toast } from '../ui/components';
 import { NightScene } from '../fx/NightScene';
@@ -180,6 +180,7 @@ export function GameScreen() {
                 onObject={(o) => { if (phase !== 'investigation') return; setNpc(null); setRebut(null); setPicked(o); }}
                 onNpc={(n) => { if (phase !== 'investigation') return; setPicked(null); setRebut(null); setNpc(n); }}
               >
+                <TimerChips timers={view.timers ?? []} serverTime={view.serverTime} onExpire={() => g.act({ type: 'sync' })} />
                 {view.danger && !g.dialog && (
                   <DangerBanner
                     danger={view.danger}

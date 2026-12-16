@@ -20,7 +20,10 @@ export function TitleScreen() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    backend.listEpisodes().then(setEpisodes).catch((e) => setError(toGameError(e).message));
+    backend
+      .listEpisodes()
+      .then((list) => setEpisodes([...list].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.id.localeCompare(b.id))))
+      .catch((e) => setError(toGameError(e).message));
   }, []);
 
   const create = async (ep: EpisodeMeta) => {
@@ -73,7 +76,10 @@ export function TitleScreen() {
           {episodes.map((ep) => (
             <li key={ep.id}>
               <button className="episode-card" onClick={() => create(ep)} disabled={busy}>
-                <span className="episode-card__title">{ep.title}</span>
+                <span className="episode-card__title">
+                  {ep.badge && <span className={`ep-badge ${ep.badge === '튜토리얼' ? 'ep-badge--dim' : ''}`}>{ep.badge}</span>}
+                  {ep.title}
+                </span>
                 {ep.subtitle && <span className="episode-card__sub">{ep.subtitle}</span>}
                 <span className="episode-card__syn">{ep.synopsis}</span>
                 <span className="episode-card__meta">
