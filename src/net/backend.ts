@@ -7,6 +7,7 @@ export interface ChatMessage {
   userId: string;
   body: string;
   at: string; // ISO
+  pending?: boolean; // 화면에 먼저 표시한, 아직 서버 확인 전 메시지
 }
 
 /**

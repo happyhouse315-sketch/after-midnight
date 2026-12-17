@@ -8,6 +8,23 @@ import { ambience } from '../fx/ambience';
 const DIALOG_KINDS = new Set<LogEntry['kind']>(['narration', 'scene', 'scare', 'evidence']);
 const SYNC_EVERY_MS = 30_000; // 시간 경과형 이벤트 확인용
 
+/** 클릭 즉시 보여줄 대기 문구 (서버 응답 전) */
+const PENDING_LABEL: Partial<Record<GameAction['type'], string>> = {
+  move: '이동하는 중',
+  interact: '살펴보는 중',
+  talk: '말을 거는 중',
+  choose: '대답을 기다리는 중',
+  present: '증거를 내미는 중',
+  combine: '증거를 맞춰 보는 중',
+  share: '보드에 올리는 중',
+  rescue: '달려가는 중',
+  stall: '버티는 중',
+  openReport: '보고서를 펼치는 중',
+  closeReport: '수사로 돌아가는 중',
+  sign: '서명하는 중',
+};
+export type Pending = { type: GameAction['type']; label: string; to?: string } | null;
+
 /**
  * 게임 화면 상태 훅
  * - 내 뷰(서버가 잘라준 정보)를 실시간으로 받음 → 상대의 이동·공유가 바로 반영
@@ -22,6 +39,11 @@ export function useGame(code: string) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Pending>(null);
+  const busyRef = useRef(false); // 같은 프레임의 연속 클릭도 막음
+  // 보고서 편집은 연달아 눌러도 잃지 않도록 항목별 "마지막 값"만 대기열에 보관
+  const queueRef = useRef(new Map<string, GameAction>());
+  const actRef = useRef<(a: GameAction) => Promise<void>>(async () => undefined);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [unreadChat, setUnreadChat] = useState(0);
   const seenRef = useRef<number | null>(null);
@@ -76,7 +98,13 @@ export function useGame(code: string) {
     if (!r) return;
     backend.loadChat(r.id).then(setChat).catch(() => undefined);
     return backend.subscribeChat(r.id, (m) => {
-      setChat((c) => (c.some((x) => x.id === m.id) ? c : [...c, m].slice(-150)));
+      setChat((c) => {
+        if (c.some((x) => x.id === m.id)) return c;
+        // 내가 먼저 띄워 둔 같은 메시지가 있으면 확인된 메시지로 교체
+        const i = c.findIndex((x) => x.pending && x.userId === m.userId && x.body === m.body);
+        if (i >= 0) return [...c.slice(0, i), m, ...c.slice(i + 1)];
+        return [...c, m].slice(-150);
+      });
       if (m.userId !== backend.userId()) {
         setUnreadChat((n) => n + 1);
         ambience.blip('select');
@@ -98,8 +126,17 @@ export function useGame(code: string) {
 
   const act = useCallback(
     async (a: GameAction) => {
-      if (!r || busy) return;
+      if (!r) return;
+      if (busyRef.current) {
+        if (a.type === 'reportEdit') queueRef.current.set(`edit:${a.field}`, a);
+        else if (a.type === 'reportEvidence') queueRef.current.set('evidence', a);
+        return;
+      }
+      busyRef.current = true;
       setBusy(true);
+      // 클릭 즉시 반응: 대기 문구 표시 (응답이 오면 바로 교체)
+      const label = PENDING_LABEL[a.type];
+      if (label) setPending({ type: a.type, label, ...(a.type === 'move' ? { to: a.to } : {}) });
       try {
         const res = await backend.gameAction(r, a);
         accept(res.view);
@@ -111,18 +148,31 @@ export function useGame(code: string) {
         ambience.blip('error');
         setError(toGameError(e).message);
       } finally {
+        busyRef.current = false;
         setBusy(false);
+        setPending(null);
+        const next = queueRef.current.values().next();
+        if (!next.done) {
+          queueRef.current.delete([...queueRef.current.keys()][0]);
+          void actRef.current(next.value);
+        }
       }
     },
-    [r, busy, accept],
+    [r, accept],
   );
+  actRef.current = act;
 
   const send = useCallback(
     async (body: string) => {
-      if (!r || !body.trim()) return;
+      const text = body.trim();
+      if (!r || !text) return;
+      // 보내는 즉시 내 화면에 표시 (서버 확인 후 실제 메시지로 교체)
+      const temp: ChatMessage = { id: -Date.now(), userId: backend.userId(), body: text, at: new Date().toISOString(), pending: true };
+      setChat((c) => [...c, temp].slice(-150));
       try {
-        await backend.sendChat(r.id, body.trim());
+        await backend.sendChat(r.id, text);
       } catch (e) {
+        setChat((c) => c.filter((x) => x.id !== temp.id));
         setError(toGameError(e).message);
       }
     },
@@ -133,6 +183,7 @@ export function useGame(code: string) {
     ...room,
     view,
     busy,
+    pending,
     act,
     dialog: queue[0] ?? null,
     nextDialog: () => setQueue((q) => q.slice(1)),

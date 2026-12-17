@@ -620,3 +620,21 @@ p { margin: 0; }
 .timer-chip { background: rgba(40, 6, 8, 0.9); border: 2px solid var(--accent); padding: 0.2cqw 1cqw; font-size: max(12px, 1.5cqw); color: #ffd0d0; }
 .timer-chip b { color: #fff; margin-left: 4px; }
 .game--danger .timers { top: auto; bottom: 30%; }
+
+/* ═════════ 즉시 반응 (서버 응답 대기 중) ═════════ */
+/* 상단 진행 막대: 아주 빠른 응답에는 깜빡이지 않도록 0.12초 뒤에 나타남 */
+.actbar { position: fixed; left: 0; top: 0; height: 3px; width: 100%; z-index: 200; pointer-events: none; overflow: hidden; opacity: 0; animation: fade-in 0.01s 0.12s forwards; }
+.actbar::after { content: ''; position: absolute; inset: 0; width: 30%; background: var(--gold); animation: actbar 0.9s steps(12) infinite; }
+@keyframes actbar { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@keyframes fade-in { to { opacity: 1; } }
+.game { cursor: default; }
+.game .actbar ~ * { cursor: progress; }
+/* 대기 문구용 점 세 개 */
+.dots::after { content: ''; display: inline-block; width: 1.6em; text-align: left; animation: dots 0.9s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.dialog--pending { cursor: progress; color: #b8b3a6; min-height: 0; animation: fade 0.12s; }
+/* 이동: 누른 출구가 즉시 눌린 상태로, 장면은 살짝 어두워짐 */
+.px-btn.is-pending { filter: brightness(1.35); box-shadow: 0 0 0 var(--px) var(--gold), inset 0 0 0 2px var(--gold); opacity: 1; }
+.game--moving .scene__layer, .game--moving .hotspot, .game--moving .actor { transition: filter 0.15s; filter: brightness(0.55); }
+.chat__msg--pending { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .actbar::after { animation: none; width: 100%; } }

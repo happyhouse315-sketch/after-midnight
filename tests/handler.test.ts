@@ -13,18 +13,34 @@ const A = 'user-a', B = 'user-b', C = 'user-c';
 function memDb(status = 'playing') {
   const room: RoomInfo = { status, episodeId: ep.meta.id, players: [{ userId: A, seat: 'p1', name: '한도윤' }, { userId: B, seat: 'p2', name: '서지헌' }] };
   let row: { state: GameState; rev: number } | null = null;
-  const views = new Map<string, PlayerView>();
+  const views = new Map<string, { view: PlayerView; rev: number }>();
+  const calls = { load: 0, save: 0, episode: 0 };
   const tick = () => new Promise((r) => setTimeout(r, Math.random() * 5));
   const db: GameDb = {
-    getRoom: async (id) => (id === ROOM ? room : null),
-    getEpisode: async (id) => (id === ep.meta.id ? ep : null),
-    getState: async () => { await tick(); return row && structuredClone(row); },
-    insertState: async (_id, state) => { await tick(); if (row) return false; row = { state, rev: 0 }; return true; },
-    updateState: async (_id, state, prev) => { await tick(); if (!row || row.rev !== prev) return false; row = { state, rev: prev + 1 }; return true; },
-    saveViews: async (_id, vs) => { for (const v of vs) views.set(v.userId, v.view); },
-    finishRoom: async () => { room.status = 'finished'; },
+    load: async (id) => {
+      calls.load++;
+      await tick();
+      if (id !== ROOM) return null;
+      return { room: structuredClone(room), episodeVersion: ep.meta.version, state: row ? structuredClone(row.state) : null, rev: row?.rev ?? 0 };
+    },
+    getEpisode: async (id, version) => { calls.episode++; return id === ep.meta.id && version === ep.meta.version ? ep : null; },
+    // save_game RPC 와 같은 의미: rev 검사 + 상태 + 뷰 + 방 상태를 한 번에 (원자적)
+    save: async (_id, prev, state, vs, finish) => {
+      calls.save++;
+      await tick();
+      if (prev < 0) { if (row) return false; row = { state, rev: 0 }; }
+      else { if (!row || row.rev !== prev) return false; row = { state, rev: prev + 1 }; }
+      for (const v of vs) { const cur = views.get(v.userId); if (!cur || cur.rev <= row.rev) views.set(v.userId, { view: v.view, rev: row.rev }); }
+      if (finish) room.status = 'finished';
+      return true;
+    },
   };
-  return { db, views, get row() { return row; } };
+  return {
+    db, calls,
+    views: { get: (u: string) => views.get(u)?.view, get size() { return views.size; } },
+    get row() { return row; },
+    get status() { return room.status; },
+  };
 }
 
 test('멤버가 아니면 거부, 대기실 상태면 거부, 잘못된 요청 거부', async () => {
@@ -95,7 +111,52 @@ test('엔딩 도달 시 방이 finished 로 바뀌고, 이후에는 결과 보�
   await act(A, { type: 'sign', value: true });
   const end = await act(B, { type: 'sign', value: true });
   assert.equal(end.view!.result?.endingId, 'bad');
-  assert.equal((await m.db.getRoom(ROOM))!.status, 'finished');
+  assert.equal(m.status, 'finished');
   assert.ok((await act(A, { type: 'sync' })).ok);
   assert.equal((await act(A, { type: 'move', to: 'hallway' })).error, 'NOT_PLAYING');
+});
+
+test('⚡ 왕복 최소화: 평소 행동 1회 = 읽기 1회 + 저장 1회', async () => {
+  const m = memDb();
+  await handleAction(m.db, A, { roomId: ROOM, action: { type: 'sync' } }, 1000); // 최초 생성
+  m.calls.load = 0; m.calls.save = 0;
+  const r = await handleAction(m.db, A, { roomId: ROOM, action: { type: 'move', to: 'hallway' } }, 2000);
+  assert.ok(r.body.ok);
+  assert.deepEqual([m.calls.load, m.calls.save], [1, 1]);
+  m.calls.load = 0; m.calls.save = 0;
+  await handleAction(m.db, A, { roomId: ROOM, action: { type: 'sync' } }, 3000);
+  assert.deepEqual([m.calls.load, m.calls.save], [1, 0], '변화 없는 sync 는 저장하지 않음');
+});
+
+test('⚡ 인증과 조회가 동시에 진행되고, 인증 실패 시 아무것도 저장하지 않음', async () => {
+  const m = memDb();
+  let authDone = false;
+  const slowAuth = new Promise<string | null>((res) => setTimeout(() => { authDone = true; res(A); }, 30));
+  const p = handleAction(m.db, slowAuth, { roomId: ROOM, action: { type: 'sync' } }, 1000);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(m.calls.load, 1, '인증을 기다리기 전에 조회가 시작됨');
+  assert.equal(authDone, false);
+  assert.ok((await p).body.ok);
+
+  const m2 = memDb();
+  const r = await handleAction(m2.db, Promise.resolve(null), { roomId: ROOM, action: { type: 'move', to: 'hallway' } }, 1000);
+  assert.equal(r.status, 401);
+  assert.equal(m2.calls.save, 0);
+  assert.equal(m2.row, null);
+});
+
+test('동시 행동 10개가 몰려도 전부 반영되고 rev 순서가 지켜짐', async () => {
+  const m = memDb();
+  await handleAction(m.db, A, { roomId: ROOM, action: { type: 'sync' } }, 1000);
+  const acts = Array.from({ length: 10 }, (_, i) => handleAction(m.db, i % 2 ? A : B, { roomId: ROOM, action: { type: 'sync' } }, 2000 + i));
+  const moves = [
+    handleAction(m.db, A, { roomId: ROOM, action: { type: 'move', to: 'hallway' } }, 3000),
+    handleAction(m.db, B, { roomId: ROOM, action: { type: 'interact', object: 'obj_desk', interaction: 'int_desk_search' } }, 3000),
+  ];
+  const rs = await Promise.all([...acts, ...moves]);
+  assert.ok(rs.every((r) => r.body.ok || r.body.error === 'CONFLICT'));
+  assert.ok(moves.length && (await Promise.all(moves)).every((r) => r.body.ok));
+  assert.equal(m.row!.state.players.p1.location, 'hallway');
+  assert.ok(m.row!.state.players.p2.evidence.includes('ev_key'));
+  assert.equal(m.views.get(B)!.partner.location, 'hallway', '상대 뷰가 최신 상태');
 });

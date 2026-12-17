@@ -99,13 +99,18 @@ export function ReportForm({
   view, busy, act,
 }: { view: PlayerView; busy: boolean; act: (a: import('@shared/engine/types').GameAction) => void }) {
   const r = view.report!;
-  const d = r.draft;
+  // 클릭 즉시 선택 표시 → 서버가 확정한 초안이 오면 그 값으로 교체
+  const [opt, setOpt] = useState<Partial<typeof r.draft>>({});
+  const serverDraft = JSON.stringify(r.draft);
+  useEffect(() => setOpt({}), [serverDraft]);
+  const d = { ...r.draft, ...opt };
   const signedMe = r.signed.includes(view.me.seat);
   const signedPartner = r.signed.includes(view.partner.seat);
   const complete = !!(d.culprit && d.motive && d.truth && d.keyEvidence.length);
   const toggleKey = (id: string) => {
     const has = d.keyEvidence.includes(id);
     const next = has ? d.keyEvidence.filter((x) => x !== id) : [...d.keyEvidence, id].slice(-r.keyEvidence.pick);
+    setOpt((o) => ({ ...o, keyEvidence: next }));
     act({ type: 'reportEvidence', evidence: next });
   };
 
@@ -120,7 +125,7 @@ export function ReportForm({
         <legend>1. {r.culprit.prompt}</legend>
         <div className="suspects">
           {r.culprit.options.map((o) => (
-            <button key={o.id} className={`suspect ${d.culprit === o.id ? 'on' : ''}`} disabled={busy} aria-pressed={d.culprit === o.id} onClick={() => act({ type: 'reportEdit', field: 'culprit', value: o.id })}>
+            <button key={o.id} className={`suspect ${d.culprit === o.id ? 'on' : ''}`} aria-pressed={d.culprit === o.id} onClick={() => { setOpt((x) => ({ ...x, culprit: o.id })); act({ type: 'reportEdit', field: 'culprit', value: o.id }); }}>
               <PixelCharacter appearance={npcLook(o.sprite)} scale={3} idle={false} />
               <span>{o.name}</span>
             </button>
@@ -133,7 +138,7 @@ export function ReportForm({
           <legend>{i + 2}. {r[field].prompt}</legend>
           {r[field].options.map((o) => (
             <label key={o.id} className={`radio ${d[field] === o.id ? 'on' : ''}`}>
-              <input type="radio" name={field} checked={d[field] === o.id} disabled={busy} onChange={() => act({ type: 'reportEdit', field, value: o.id })} />
+              <input type="radio" name={field} checked={d[field] === o.id} onChange={() => { setOpt((x) => ({ ...x, [field]: o.id })); act({ type: 'reportEdit', field, value: o.id }); }} />
               {o.text}
             </label>
           ))}
@@ -145,7 +150,7 @@ export function ReportForm({
         {view.board.length === 0 && <p className="hint">공동 보드에 증거가 없습니다.</p>}
         <div className="chips">
           {view.board.map((e) => (
-            <button key={e.id} className={`chip ${d.keyEvidence.includes(e.id) ? 'on' : ''}`} disabled={busy} aria-pressed={d.keyEvidence.includes(e.id)} onClick={() => toggleKey(e.id)}>
+            <button key={e.id} className={`chip ${d.keyEvidence.includes(e.id) ? 'on' : ''}`} aria-pressed={d.keyEvidence.includes(e.id)} onClick={() => toggleKey(e.id)}>
               {evidenceIcon(e.icon, e.category)} {e.name}
             </button>
           ))}

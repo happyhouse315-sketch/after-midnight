@@ -1,4 +1,12 @@
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, FunctionRegion, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import { recordAction } from './perf';
+
+/**
+ * game-action 실행 리전 = DB 리전과 같게 (기본 eu-west-1).
+ * DB 를 다른 리전으로 옮기면 VITE_FUNCTION_REGION 만 바꾸면 됩니다.
+ * (supabase-js 가 x-region 헤더 + forceFunctionRegion 쿼리를 함께 붙임 → 함수 CORS 에서 x-region 허용 필요)
+ */
+const FUNCTION_REGION = ((import.meta.env.VITE_FUNCTION_REGION as string | undefined) ?? 'eu-west-1') as FunctionRegion;
 import type { EpisodeMeta } from '@shared/episode';
 import type { PlayerProfile, RoomSnapshot } from '@shared/player';
 import type { ActionResult, GameAction, PlayerView } from '@shared/engine/types';
@@ -124,7 +132,12 @@ export class SupabaseBackend implements Backend {
   /* ───────── 2단계: 게임 ───────── */
 
   async gameAction(room: RoomSnapshot, action: GameAction): Promise<ActionResult> {
-    const { data, error } = await this.db.functions.invoke('game-action', { body: { roomId: room.id, action } });
+    const t0 = performance.now();
+    const { data, error, response } = await this.db.functions.invoke('game-action', {
+      body: { roomId: room.id, action },
+      region: FUNCTION_REGION,
+    });
+    recordAction(action.type, performance.now() - t0, response ?? (error as { context?: Response })?.context, !error);
     if (error) {
       // 함수가 4xx/5xx 를 돌려준 경우 본문에서 오류 코드를 꺼냄
       const ctx = (error as { context?: Response }).context;
@@ -152,6 +165,7 @@ export class SupabaseBackend implements Backend {
       if (data?.view) onView(data.view as PlayerView);
     };
     // RLS 때문에 내 행의 변경만 도착합니다
+    let subscribedOnce = false;
     const ch = this.db
       .channel(`game:${room.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'player_views', filter: `room_id=eq.${room.id}` }, (p) => {
@@ -160,7 +174,11 @@ export class SupabaseBackend implements Backend {
         else void refetch();
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') void refetch(); // 재연결 시 놓친 변경 반영
+        // 처음 구독은 getView 가 이미 읽었으므로 생략, 재연결 때만 놓친 변경 반영
+        if (status === 'SUBSCRIBED') {
+          if (subscribedOnce) void refetch();
+          subscribedOnce = true;
+        }
       });
     return () => void this.db.removeChannel(ch);
   }

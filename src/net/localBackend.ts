@@ -223,6 +223,9 @@ export class LocalBackend implements Backend {
   }
 
   async gameAction(room: RoomSnapshot, action: GameAction): Promise<ActionResult> {
+    // 개발용: VITE_LOCAL_LATENCY_MS=800 처럼 주면 느린 서버를 흉내 냄 (대기 화면 확인용)
+    const lag = Number(import.meta.env.VITE_LOCAL_LATENCY_MS ?? 0);
+    if (lag > 0) await new Promise((res) => setTimeout(res, lag));
     const seat = this.seatOf(room);
     const ep = await loadEpisode(room.episodeId);
     const prev = await this.loadState(room, ep);

@@ -84,6 +84,13 @@ export function GameScreen() {
   /** 장면 하단 오버레이: 대화창 > 대화 선택지 > 조사 선택지 > NPC 메뉴 */
   const overlay = () => {
     if (g.dialog) return <DialogBox entry={g.dialog} onNext={g.nextDialog} remaining={0} />;
+    if (g.pending && g.pending.type !== 'move') {
+      return (
+        <div className="dialog dialog--pending" role="status" aria-live="polite">
+          <p className="dialog__text">{g.pending.label}<span className="dots" aria-hidden /></p>
+        </div>
+      );
+    }
     if (phase !== 'investigation') return null;
     if (view.dialogue?.choices.length) {
       return (
@@ -149,7 +156,8 @@ export function GameScreen() {
   };
 
   return (
-    <div className={`screen game ${scare ? 'game--scare' : ''} ${view.danger ? 'game--danger' : ''}`}>
+    <div className={`screen game ${scare ? 'game--scare' : ''} ${view.danger ? 'game--danger' : ''} ${g.pending?.type === 'move' ? 'game--moving' : ''}`}>
+      {g.busy && <div className="actbar" aria-hidden />}
       <header className="game__top">
         <button className="px-link" onClick={() => nav('/')} aria-label="나가기 (자리는 유지됩니다)">← 나가기</button>
         <span className="game__where">
@@ -198,8 +206,14 @@ export function GameScreen() {
                   <p className="game__desc">{view.location.description}</p>
                   <nav className="exits" aria-label="이동">
                     {view.location.exits.map((x) => (
-                      <PixelButton key={x.id} variant="ghost" disabled={!x.accessible || g.busy || view.danger?.role === 'victim'} onClick={() => g.act({ type: 'move', to: x.id })}>
-                        {x.accessible ? '🚪' : '🔒'} {x.name}
+                      <PixelButton
+                        key={x.id}
+                        variant="ghost"
+                        className={g.pending?.to === x.id ? 'is-pending' : ''}
+                        disabled={!x.accessible || g.busy || view.danger?.role === 'victim'}
+                        onClick={() => g.act({ type: 'move', to: x.id })}
+                      >
+                        {x.accessible ? '🚪' : '🔒'} {x.name}{g.pending?.to === x.id && <span className="dots" aria-label="이동하는 중" />}
                       </PixelButton>
                     ))}
                   </nav>

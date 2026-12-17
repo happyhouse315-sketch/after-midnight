@@ -30,7 +30,7 @@ npm run dev
 
 1. [supabase.com](https://supabase.com)에서 무료 프로젝트를 만듭니다.
 2. **Authentication → Sign In / Providers → Anonymous sign-ins**를 켭니다.
-3. **SQL Editor**에 `supabase/migrations/0001_lobby.sql`, `0002_game.sql` 내용을 차례로 붙여넣고 실행합니다.
+3. **SQL Editor**에 `supabase/migrations/0001_lobby.sql`, `0002_game.sql`, `0003_perf.sql` 내용을 차례로 붙여넣고 실행합니다.
 4. `.env.example`을 `.env`로 복사하고 값을 채웁니다.
    ```
    VITE_BACKEND=supabase
@@ -64,7 +64,11 @@ npm run dev
    - `episodes.yml`: `scenarios/`가 바뀌면 검증 → Supabase 업로드 (앱 재배포 불필요)
    - `functions.yml`: 엔진(`shared/`)이나 서버 함수가 바뀌면 테스트 → 게임 서버 함수 배포
 
-## 4. 명령어
+## 4. 응답 속도 측정
+
+게임 화면에서 F12 → Console 에 `amPerf()` 를 입력하면 행동 요청의 중앙값·P95, 실제 실행 리전, 서버 단계별 시간이 표로 나옵니다. 게임 서버 함수는 DB와 같은 리전(기본 `eu-west-1`)에서 실행되도록 고정되어 있으며, DB 리전이 다르면 `VITE_FUNCTION_REGION`을 바꾸세요.
+
+## 5. 명령어
 
 | 명령 | 설명 |
 |---|---|

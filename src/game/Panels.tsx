@@ -92,7 +92,7 @@ export function ChatPanel({ messages, players, onSend }: { messages: ChatMessage
       <div className="chat__list" ref={list} aria-live="polite">
         {messages.length === 0 && <p className="hint pad">파트너와 단서를 나눠 보세요. 개인 정보는 말해주지 않으면 상대가 모릅니다.</p>}
         {messages.map((m) => (
-          <p key={m.id} className={`chat__msg ${m.userId === uid ? 'chat__msg--me' : ''}`}>
+          <p key={m.id} className={`chat__msg ${m.userId === uid ? 'chat__msg--me' : ''} ${m.pending ? 'chat__msg--pending' : ''}`}>
             <b>{nameOf(m.userId)}</b> {m.body}
           </p>
         ))}
