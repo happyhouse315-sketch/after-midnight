@@ -9,7 +9,7 @@ import { evidenceIcon, npcLook } from './art/sprites';
 export function EvidencePicker({
   open, title, hint, view, onPick, onClose,
 }: { open: boolean; title: string; hint?: string; view: PlayerView; onPick: (id: string) => void; onClose: () => void }) {
-  const all: EvidenceCard[] = [...view.board, ...view.notebook];
+  const all: EvidenceCard[] = [...view.board, ...view.notebook, ...view.archive];
   return (
     <Modal open={open} onClose={onClose} title={title}>
       {hint && <p className="picker__hint">{hint}</p>}
@@ -22,7 +22,7 @@ export function EvidencePicker({
               <button className={`evidence ${e.shared ? 'evidence--shared' : ''}`} onClick={() => onPick(e.id)}>
                 <span className="evidence__icon" aria-hidden>{evidenceIcon(e.icon, e.category)}</span>
                 <span className="evidence__name">{e.name}</span>
-                <span className="evidence__where">{e.shared ? '보드' : '수첩'}</span>
+                <span className="evidence__where">{e.archived ? '기록철' : e.shared ? '보드' : '수첩'}</span>
               </button>
             </li>
           ))}
@@ -146,10 +146,10 @@ export function ReportForm({
       ))}
 
       <fieldset className="report__q">
-        <legend>4. {r.keyEvidence.prompt} <span className="dim">({d.keyEvidence.length}/{r.keyEvidence.pick} · 공동 보드의 증거만)</span></legend>
-        {view.board.length === 0 && <p className="hint">공동 보드에 증거가 없습니다.</p>}
+        <legend>4. {r.keyEvidence.prompt} <span className="dim">({d.keyEvidence.length}/{r.keyEvidence.pick} · 공동 보드·기록철의 증거)</span></legend>
+        {view.board.length + view.archive.length === 0 && <p className="hint">공동 보드에 증거가 없습니다.</p>}
         <div className="chips">
-          {view.board.map((e) => (
+          {[...view.board, ...view.archive].map((e) => (
             <button key={e.id} className={`chip ${d.keyEvidence.includes(e.id) ? 'on' : ''}`} aria-pressed={d.keyEvidence.includes(e.id)} onClick={() => toggleKey(e.id)}>
               {evidenceIcon(e.icon, e.category)} {e.name}
             </button>

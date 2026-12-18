@@ -5,7 +5,8 @@
  */
 import type { Effect, EndingCondition, Episode, Seat, Target, Text } from '../episode.ts';
 import { canSee, evaluate, isAccessible, other, resolveText, setClock } from './conditions.ts';
-import type { ActionError, GameAction, GameState, LogEntry, ResultState } from './types.ts';
+import type { ActionError, GameAction, GameState, LogEntry, PlayerState, ResultState } from './types.ts';
+import { ARCHIVE_MESSAGE, choiceKey, hubsOf, isNavChoice, nodeText, sweepArchive } from './qol.ts';
 
 const LOG_LIMIT = 300;
 const MAX_EVENT_PASSES = 10;
@@ -58,7 +59,9 @@ export function createInitialState(
     report: { draft: { keyEvidence: [] }, signed: [] },
     result: null,
     timers: {},
+    archived: [],
   };
+  normalize(s);
   setClock(now);
   const ctx: Ctx = { ep, s, actor: 'p1', now, entered: new Set([start]), depth: 0 };
   if (ep.setup.openingScene) playScene(ctx, ep.setup.openingScene, 'both');
@@ -78,7 +81,16 @@ export function normalize(s: GameState): GameState {
   s.report.draft.keyEvidence ??= [];
   s.result ??= null;
   s.timers ??= {};
-  for (const p of SEATS) s.players[p].dialogue ??= null;
+  s.archived ??= [];
+  for (const seat of SEATS) {
+    const p = s.players[seat];
+    p.dialogue ??= null;
+    p.talkSeen ??= [];
+    p.asked ??= [];
+    p.choiceSeen ??= [];
+    p.hubSeen ??= [];
+    p.examined ??= {};
+  }
   return s;
 }
 
@@ -114,6 +126,7 @@ export function applyAction(
   if (action.type !== 'sync') s.actionCount += 1;
   runEvents(ctx);
   checkDanger(ctx);
+  if (s.phase === 'investigation' && sweepArchive(ep, s).length) log(ctx, 'both', 'system', `🗄 ${ARCHIVE_MESSAGE}`);
   return { state: s };
 }
 
@@ -145,23 +158,39 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
       if (!loc || !obj || !it || !evaluate(obj.visibleWhen, ep, s, actor)) return 'NOT_HERE';
 
       const key = `${obj.id}/${it.id}`;
+      const rec = me.examined!;
+      const blocked = (text: string) => {
+        log(ctx, actor, 'narration', text);
+        if (rec[key]?.r !== 'done') rec[key] = { r: 'locked', text };
+      };
       if (it.once && s.usedInteractions.includes(key)) {
         log(ctx, actor, 'narration', '이미 조사한 곳이다. 더 나올 것은 없어 보인다.');
         return;
       }
       const together = it.mode === 'together';
       if (together && partner.location !== me.location) {
-        log(ctx, actor, 'narration', resolveText(it.lockedText, actor) || '혼자서는 어렵다. 동료와 함께 와야 한다.');
+        blocked(resolveText(it.lockedText, actor) || '혼자서는 어렵다. 동료와 함께 와야 한다.');
         return;
       }
       if (!evaluate(it.requires, ep, s, actor)) {
-        log(ctx, actor, 'narration', resolveText(it.lockedText, actor) || '지금은 아무것도 할 수 없다.');
+        blocked(resolveText(it.lockedText, actor) || '지금은 아무것도 할 수 없다.');
         return;
       }
       if (it.once) s.usedInteractions.push(key);
-      if (together) say(ctx, it.text, 'both', 'narration');
-      else {
-        say(ctx, it.text, 'actor', 'narration');
+      const record = (seat: Seat) => {
+        const t = resolveText(it.text, seat);
+        if (t) s.players[seat].examined![key] = { r: 'done', text: t };
+      };
+      if (together) {
+        say(ctx, it.text, 'both', 'narration');
+        record('p1');
+        record('p2');
+      } else {
+        // 같은 결과를 이미 본 사람에게는 긴 묘사 대신 짧게 (효과는 그대로 적용)
+        const mine = resolveText(it.text, actor);
+        if (rec[key]?.r === 'done' && rec[key].text === mine) log(ctx, actor, 'narration', '앞서 조사한 것과 같다. (조사 기록에서 다시 볼 수 있다)');
+        else say(ctx, it.text, 'actor', 'narration');
+        record(actor);
         log(ctx, other(actor), 'system', `${me.name} 수사관이 ${loc.name}에서 ${obj.name}을(를) 조사했다.`);
       }
       runEffects(ctx, it.effects);
@@ -194,16 +223,23 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
       const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor));
       const c = choices[a.index];
       if (!c) return 'NOT_TALKING';
-      log(ctx, actor, 'narration', c.label, me.name);
+      ackChoices(me, npc.id, d.node, choices);
+      if (!isNavChoice(npc, c)) addOnce(me.asked!, `${npc.id}:${choiceKey(d.node, c)}`);
+      if (!isNavChoice(npc, c)) log(ctx, actor, 'narration', c.label, me.name);
       runEffects(ctx, c.effects);
       if (c.next) enterNode(ctx, npc.id, c.next);
       else me.dialogue = null;
       return;
     }
 
-    case 'leaveTalk':
+    case 'leaveTalk': {
+      const d = me.dialogue;
+      const npc = d && ep.npcs.find((n) => n.id === d.npc);
+      const node = npc?.dialogue.nodes[d!.node];
+      if (d && npc && node) ackChoices(me, npc.id, d.node, (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor)));
       me.dialogue = null;
       return;
+    }
 
     case 'present': {
       const npc = ep.npcs.find((n) => n.id === a.npc);
@@ -353,23 +389,54 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
 
 /* ───────── 대화 ───────── */
 
+const addOnce = (arr: string[], v: string) => void (arr.includes(v) || arr.push(v));
+
+/** 질문 목록을 본 것으로 기록 (다음에 새로 생긴 질문만 NEW 로 표시하기 위해) */
+function ackChoices(p: PlayerState, npc: string, node: string, choices: { next: string | null; label: string }[]) {
+  addOnce(p.hubSeen!, `${npc}:${node}`);
+  for (const c of choices) addOnce(p.choiceSeen!, `${npc}:${choiceKey(node, c as never)}`);
+}
+
+/**
+ * 대화 노드 진입.
+ *  - 허브(첫인사·질문 목록) 대사는 플레이어당 처음 한 번만 출력 → 이후엔 질문 목록만
+ *  - 대사가 사건 진행으로 바뀌면(variants) 바뀐 대사만 처음 한 번 출력
+ *  - 답변 노드는 고를 때마다 출력 (다시 열람 가능)
+ *  - 답변 뒤 선택지가 "다른 것을 묻는다/됐습니다"뿐이면 바로 질문 목록으로 복귀
+ */
 function enterNode(ctx: Ctx, npcId: string, nodeId: string) {
   const { ep, s, actor } = ctx;
   const npc = ep.npcs.find((n) => n.id === npcId)!;
+  const p = s.players[actor];
+  const hubs = hubsOf(npc);
   let id: string | undefined = nodeId;
   for (let i = 0; id && i < MAX_DIALOGUE_CHAIN; i++) {
     const node: (typeof npc.dialogue.nodes)[string] | undefined = npc.dialogue.nodes[id];
     if (!node) break;
-    say(ctx, node.text, 'actor', 'narration', node.speaker ?? npc.name);
+    const { text, variant } = nodeText(ep, s, actor, node);
+    const seenKey = `${npcId}:${id}:${variant}`;
+    const visible = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor));
+    const isHub = hubs.has(id);
+    if (!(isHub && visible.length && p.talkSeen!.includes(seenKey))) say(ctx, text, 'actor', 'narration', node.speaker ?? npc.name);
+    addOnce(p.talkSeen!, seenKey);
     runEffects(ctx, node.effects);
+    // 효과로 조건이 바뀌었을 수 있으니 다시 계산
     const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, actor));
     if (choices.length) {
-      s.players[actor].dialogue = { npc: npcId, node: id };
+      if (!isHub && choices.every((c) => isNavChoice(npc, c))) {
+        const back = choices.find((c) => c.next && hubs.has(c.next));
+        if (back?.next) {
+          addOnce(p.talkSeen!, `${npcId}:${back.next}:${nodeText(ep, s, actor, npc.dialogue.nodes[back.next]).variant}`);
+          p.dialogue = { npc: npcId, node: back.next };
+        } else p.dialogue = null;
+        return;
+      }
+      p.dialogue = { npc: npcId, node: id };
       return;
     }
     id = node.next;
   }
-  s.players[actor].dialogue = null;
+  p.dialogue = null;
 }
 
 export function testimonyAvailable(ctx: { ep: Episode; s: GameState; actor: Seat }, id: string) {

@@ -1258,6 +1258,28 @@
               }
             }
           }
+        },
+        "hub": {
+          "type": "boolean"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "when",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "$ref": "#/$defs/condition"
+              },
+              "text": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
         }
       }
     },

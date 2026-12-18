@@ -187,6 +187,9 @@ export function useGame(code: string) {
     act,
     dialog: queue[0] ?? null,
     nextDialog: () => setQueue((q) => q.slice(1)),
+    /** 이미 본 조사 결과를 서버 요청 없이 즉시 다시 보여줌 */
+    replay: (text: string, speaker?: string) =>
+      setQueue((q) => [...q, { id: -Date.now(), at: Date.now(), to: 'both', kind: 'narration', text, ...(speaker ? { speaker } : {}) }]),
     notice,
     gameError: error ?? room.error,
     chat,

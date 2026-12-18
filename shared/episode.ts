@@ -193,6 +193,10 @@ export interface Dialogue {
 export interface DialogueNode {
   speaker?: string; // 생략 시 NPC 이름
   text: Text;
+  /** 사건 진행에 따라 바뀌는 대사. 조건이 맞는 첫 번째가 쓰이고, 바뀐 대사는 플레이어당 한 번만 출력 */
+  variants?: { when: Condition; text: Text }[];
+  /** 질문 목록 노드인지 직접 지정 (생략 시 엔진이 구조로 자동 판별) */
+  hub?: boolean;
   effects?: Effect[];
   choices?: DialogueChoice[];
   next?: string; // 선택지 없이 이어지는 노드
