@@ -118,14 +118,20 @@ export function SceneView({ view, me, partner, onObject, onNpc, children }: Prop
       {loc.objects.map((o) => (
         <button
           key={o.id}
-          className={`hotspot ${o.done ? 'hotspot--done' : ''}`}
+          className={`hotspot ${o.state === 'seen' || o.done ? 'hotspot--done' : ''} ${o.state === 'retry' ? 'hotspot--retry' : ''}`}
           style={{ left: `${o.pos[0]}%`, top: `${o.pos[1]}%` }}
           onClick={() => onObject(o)}
           aria-label={`${o.name} 조사`}
         >
           <ObjectSprite sprite={o.sprite} />
           <span className="hotspot__label">{o.name}</span>
-          {!o.done && <i className="glint" aria-hidden />}
+          {o.state === 'retry' ? (
+            <i className="retry-mark" aria-label="재조사 가능">!</i>
+          ) : o.state === 'seen' || o.done ? (
+            <i className="seen-mark" aria-label="조사 완료">✓</i>
+          ) : (
+            <i className="glint" aria-hidden />
+          )}
         </button>
       ))}
 

@@ -97,9 +97,21 @@ export function GameScreen() {
         <div className="choice" role="dialog" aria-label={`${view.dialogue.name} 심문`}>
           <span className="dialog__speaker">{view.dialogue.name}</span>
           <div className="choice__list">
-            {view.dialogue.choices.map((c) => (
-              <button key={c.index} className="choice__item" disabled={g.busy} onClick={() => g.act({ type: 'choose', index: c.index })}>▸ {c.label}</button>
-            ))}
+            {view.dialogue.choices
+              .filter((c) => !c.exit) // "됐습니다" 류는 아래 "대화를 끝낸다"로 통합
+              .map((c) => (
+                <button
+                  key={c.index}
+                  className={`choice__item ${c.asked ? 'choice__item--asked' : ''}`}
+                  disabled={g.busy}
+                  title={c.asked ? '이미 들은 답변입니다. 다시 들을 수 있습니다.' : undefined}
+                  onClick={() => g.act({ type: 'choose', index: c.index })}
+                >
+                  ▸ {c.label}
+                  {c.isNew && <span className="tag tag--new">NEW</span>}
+                  {c.asked && <span className="check" aria-label="확인함">✓</span>}
+                </button>
+              ))}
             <button className="choice__item dim" disabled={g.busy} onClick={() => g.act({ type: 'leaveTalk' })}>▸ 대화를 끝낸다</button>
           </div>
         </div>
@@ -110,13 +122,37 @@ export function GameScreen() {
         <div className="choice" role="dialog" aria-label={picked.name}>
           <span className="dialog__speaker">{picked.name}</span>
           <div className="choice__list">
-            {picked.interactions.map((i) => (
-              <button key={i.id} className="choice__item" disabled={g.busy} onClick={() => { setPicked(null); void g.act({ type: 'interact', object: picked.id, interaction: i.id }); }}>
-                ▸ {i.label}
-                {i.together && <span className="tag" title="두 사람이 같은 장소에 있어야 합니다">함께</span>}
-                {i.done && <span className="dim"> (완료)</span>}
-              </button>
-            ))}
+            {picked.interactions.map((i) => {
+              const investigate = () => {
+                setPicked(null);
+                void g.act({ type: 'interact', object: picked.id, interaction: i.id });
+              };
+              // 이미 본 결과: 서버에 다시 묻지 않고 기록을 바로 보여줌
+              const reread = () => {
+                setPicked(null);
+                g.replay(i.record ?? '', `${picked.name} · 조사 기록`);
+              };
+              return (
+                <div key={i.id} className="choice__row">
+                  <button
+                    className={`choice__item ${i.status === 'seen' ? 'choice__item--asked' : ''}`}
+                    disabled={g.busy && i.status !== 'seen'}
+                    onClick={i.status === 'seen' ? reread : investigate}
+                    title={i.status === 'seen' ? '조사한 내용을 다시 봅니다' : undefined}
+                  >
+                    ▸ {i.label}
+                    {i.together && <span className="tag" title="두 사람이 같은 장소에 있어야 합니다">함께</span>}
+                    {i.status === 'seen' && <span className="check" aria-label="조사 완료">✓</span>}
+                    {i.status === 'retry' && <span className="tag tag--gold">재조사 가능</span>}
+                    {i.status === 'locked' && <span className="tag" title="조건이 아직 충족되지 않았습니다">🔒</span>}
+                    {i.status === 'new' && i.done && <span className="dim"> (완료)</span>}
+                  </button>
+                  {i.status === 'seen' && !i.done && (
+                    <button className="choice__sub" disabled={g.busy} onClick={investigate}>다시 조사</button>
+                  )}
+                </div>
+              );
+            })}
             <button className="choice__item dim" onClick={() => setPicked(null)}>▸ 그만둔다</button>
           </div>
         </div>
@@ -256,6 +292,18 @@ export function GameScreen() {
                   onOpen={(e) => (combineSel ? toggleSel(e) : setEvidence(e))}
                 />
                 {tab === 'board' && <TestimonyList items={view.testimonies} />}
+                {tab === 'board' && view.archive.length > 0 && (
+                  <details className="archive">
+                    <summary>🗄 기록철 ({view.archive.length})</summary>
+                    <p className="hint pad-x">조합에 다 쓴 증거입니다. 언제든 다시 보고, 제시·보고서에도 쓸 수 있습니다.</p>
+                    <EvidenceList
+                      items={view.archive}
+                      empty=""
+                      selected={combineSel ?? undefined}
+                      onOpen={(e) => (combineSel ? toggleSel(e) : setEvidence(e))}
+                    />
+                  </details>
+                )}
               </>
             )}
             {tab === 'map' && <MapPanel view={view} busy={g.busy || phase !== 'investigation' || view.danger?.role === 'victim'} onMove={(id) => g.act({ type: 'move', to: id })} />}
@@ -298,7 +346,13 @@ export function GameScreen() {
             <span className="evidence-detail__icon" aria-hidden>{evidenceIcon(evidence.icon, evidence.category)}</span>
             <p>{evidence.description}</p>
             {evidence.details && <p className="dim">{evidence.details}</p>}
-            <p className="hint">{evidence.shared ? '📌 공동 수사 보드에 있습니다. 두 사람 모두 볼 수 있습니다.' : '🔒 내 수첩에만 있습니다. 파트너는 아직 모릅니다.'}</p>
+            <p className="hint">
+              {evidence.archived
+                ? '🗄 기록철에 보관된 증거입니다. 두 사람 모두 볼 수 있습니다.'
+                : evidence.shared
+                  ? '📌 공동 수사 보드에 있습니다. 두 사람 모두 볼 수 있습니다.'
+                  : '🔒 내 수첩에만 있습니다. 파트너는 아직 모릅니다.'}
+            </p>
             {!evidence.shared && phase === 'investigation' && (
               <PixelButton sound="confirm" disabled={g.busy} onClick={async () => { await g.act({ type: 'share', evidence: evidence.id }); setEvidence(null); setTab('board'); }}>
                 📌 공동 보드에 공유
