@@ -23,9 +23,9 @@ jobs:
       - run: npm test # 엔진·서버 로직 테스트가 실패하면 배포하지 않음
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - run: npm run functions:prepare
-      - run: supabase functions deploy game-action --use-api --project-ref "$PROJECT_REF" 
+      - run: supabase functions deploy game-action --use-api --project-ref "$PROJECT_REF" --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
