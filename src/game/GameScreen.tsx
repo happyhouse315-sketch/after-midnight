@@ -4,6 +4,7 @@ import type { EvidenceCard, PlayerView, ViewObject } from '@shared/engine/types'
 import { useGame } from './useGame';
 import { SceneView } from './SceneView';
 import { DialogBox } from './DialogBox';
+import { portraitFor } from './portraits';
 import { ChatPanel, EvidenceList, LogPanel, MapPanel } from './Panels';
 import { DangerBanner, EvidencePicker, ReportForm, ResultCard, TestimonyList, TimerChips } from './GameUI';
 import { evidenceIcon } from './art/sprites';
@@ -83,7 +84,10 @@ export function GameScreen() {
 
   /** 장면 하단 오버레이: 대화창 > 대화 선택지 > 조사 선택지 > NPC 메뉴 */
   const overlay = () => {
-    if (g.dialog) return <DialogBox entry={g.dialog} onNext={g.nextDialog} remaining={0} />;
+    if (g.dialog) {
+      const portrait = g.dialog.kind === 'scare' ? undefined : portraitFor(g.dialog.speaker, [me, partner]);
+      return <DialogBox entry={g.dialog} onNext={g.nextDialog} remaining={0} portrait={portrait} />;
+    }
     if (g.pending && g.pending.type !== 'move') {
       return (
         <div className="dialog dialog--pending" role="status" aria-live="polite">
