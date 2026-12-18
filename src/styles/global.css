@@ -638,3 +638,23 @@ p { margin: 0; }
 .game--moving .scene__layer, .game--moving .hotspot, .game--moving .actor { transition: filter 0.15s; filter: brightness(0.55); }
 .chat__msg--pending { opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) { .actbar::after { animation: none; width: 100%; } }
+
+/* ═════════ 편의성: 대화 확인·NEW·조사 상태·기록철 ═════════ */
+.choice__item--asked { color: var(--dim); }
+.choice__item--asked:hover:not(:disabled) { color: #b8b3a6; }
+.check { margin-left: auto; color: var(--ok); font-size: 0.9em; padding-left: 8px; }
+.tag--new { border-color: var(--accent); background: var(--accent); color: #fff; animation: blink 1.2s steps(2) infinite; }
+.choice__row { display: flex; align-items: stretch; gap: 4px; }
+.choice__row .choice__item { flex: 1; }
+.choice__sub { background: none; border: 1px solid var(--border); color: var(--dim); font-size: 0.8em; padding: 0 8px; cursor: pointer; }
+.choice__sub:hover:not(:disabled) { color: var(--gold); border-color: var(--gold); }
+.seen-mark, .retry-mark { position: absolute; right: 4%; top: 4%; font-style: normal; font-size: max(10px, 1.3cqw); line-height: 1; padding: 0.15cqw 0.35cqw; background: rgba(5, 5, 10, 0.85); }
+.seen-mark { color: var(--ok); }
+.retry-mark { color: #fff; background: var(--accent); animation: blink 1s steps(2) infinite; }
+.hotspot--retry .hotspot__sprite { filter: brightness(1.2) drop-shadow(0 0 0.6cqw rgba(196, 60, 60, 0.8)); }
+.archive { border-top: 2px solid var(--border); padding: 6px 0 4px; }
+.archive > summary { cursor: pointer; padding: 4px 10px; color: var(--dim); font-size: 12px; letter-spacing: 0.08em; list-style: none; }
+.archive > summary::before { content: '▸ '; }
+.archive[open] > summary::before { content: '▾ '; }
+.archive .evidence { opacity: 0.75; }
+.pad-x { padding: 0 10px; }
