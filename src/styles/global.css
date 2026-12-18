@@ -658,3 +658,20 @@ p { margin: 0; }
 .archive[open] > summary::before { content: '▾ '; }
 .archive .evidence { opacity: 0.75; }
 .pad-x { padding: 0 10px; }
+
+/* 대화창 초상화 (쯔꾸르풍: 왼쪽 액자) */
+.dialog--portrait {
+  --pt: clamp(72px, 15cqw, 168px);
+  padding-left: calc(var(--pt) + 3.6cqw);
+  min-height: calc(var(--pt) + 2.4cqw);
+}
+.dialog__portrait {
+  position: absolute; left: 1.4cqw; top: 50%; transform: translateY(-50%);
+  width: var(--pt); height: var(--pt); object-fit: cover;
+  border: 2px solid #5a5248; box-shadow: 0 0 0 2px #000;
+  background: #11131c; animation: fade 0.15s;
+}
+.dialog--portrait .dialog__speaker { left: calc(var(--pt) + 3.6cqw); }
+@media (max-width: 640px) {
+  .dialog--portrait { --pt: clamp(60px, 18cqw, 96px); }
+}
