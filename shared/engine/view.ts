@@ -5,6 +5,7 @@
 import type { Episode, Seat } from '../episode.ts';
 import { evaluate, isAccessible, other, resolveText, setClock } from './conditions.ts';
 import { normalize, testimonyAvailable } from './engine.ts';
+import { choiceKey, isNavChoice } from './qol.ts';
 import type { EvidenceCard, GameState, PlayerView, ViewDanger, ViewReport, ViewResult, ViewTestimony } from './types.ts';
 
 const VIEW_LOG = 150;
@@ -53,12 +54,23 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
       objects: loc.objects
         .filter((o) => evaluate(o.visibleWhen, ep, s, seat))
         .map((o) => {
-          const interactions = o.interactions.map((i) => ({
-            id: i.id,
-            label: i.label,
-            done: Boolean(i.once && s.usedInteractions.includes(`${o.id}/${i.id}`)),
-            together: i.mode === 'together',
-          }));
+          const together = partner.location === me.location;
+          const interactions = o.interactions.map((i) => {
+            const key = `${o.id}/${i.id}`;
+            const rec = me.examined?.[key];
+            const usedUp = Boolean(i.once && s.usedInteractions.includes(key));
+            const possible = !usedUp && evaluate(i.requires, ep, s, seat) && (i.mode !== 'together' || together);
+            const status: 'new' | 'seen' | 'locked' | 'retry' = !rec ? 'new' : rec.r === 'done' ? 'seen' : possible ? 'retry' : 'locked';
+            return {
+              id: i.id,
+              label: i.label,
+              done: usedUp,
+              together: i.mode === 'together',
+              status,
+              ...(rec ? { record: rec.text } : {}),
+            };
+          });
+          const st = interactions.map((i) => i.status);
           return {
             id: o.id,
             name: o.name,
@@ -66,6 +78,10 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
             pos: o.pos,
             interactions,
             done: o.interactions.every((i) => i.once) && interactions.every((i) => i.done),
+            state: (st.includes('retry') ? 'retry'
+              : interactions.every((i) => i.status === 'seen' || i.done) ? 'seen'
+              : st.some((x) => x !== 'new') ? 'partial'
+              : 'new') as 'new' | 'partial' | 'seen' | 'retry',
           };
         }),
       npcs: ep.npcs
@@ -83,7 +99,8 @@ export function buildView(ep: Episode, state: GameState, seat: Seat, now: number
         here: (['p1', 'p2'] as Seat[]).filter((x) => s.players[x].location === l.id),
       })),
     notebook: me.evidence.map((id) => card(id, false)).filter((x): x is EvidenceCard => !!x),
-    board: s.sharedEvidence.map((id) => card(id, true)).filter((x): x is EvidenceCard => !!x),
+    board: s.sharedEvidence.filter((id) => !s.archived.includes(id)).map((id) => card(id, true)).filter((x): x is EvidenceCard => !!x),
+    archive: s.archived.map((id) => card(id, true)).filter((x): x is EvidenceCard => !!x).map((c) => ({ ...c, archived: true })),
     log: s.log.filter((e) => e.to === 'both' || e.to === seat).slice(-VIEW_LOG),
     env: s.env.filter((e) => (e.until === 0 || e.until > now) && (!e.location || e.location === me.location)),
     dialogue: dialogueView(ep, s, seat),
@@ -103,7 +120,22 @@ function dialogueView(ep: Episode, s: GameState, seat: Seat): PlayerView['dialog
   const npc = d && ep.npcs.find((n) => n.id === d.npc);
   const node = npc?.dialogue.nodes[d!.node];
   if (!d || !npc || !node || s.npcLocations[npc.id] !== s.players[seat].location) return null;
-  const choices = (node.choices ?? []).filter((c) => evaluate(c.requires, ep, s, seat)).map((c, index) => ({ index, label: c.label }));
+  const p = s.players[seat];
+  const hubSeen = p.hubSeen?.includes(`${npc.id}:${d!.node}`);
+  const choices = (node.choices ?? [])
+    .filter((c) => evaluate(c.requires, ep, s, seat))
+    .map((c, index) => {
+      const key = `${npc.id}:${choiceKey(d!.node, c)}`;
+      const nav = isNavChoice(npc, c);
+      return {
+        index,
+        label: c.label,
+        nav,
+        exit: c.next === null && !c.effects?.length,
+        asked: !nav && Boolean(p.asked?.includes(key)),
+        isNew: !nav && Boolean(hubSeen) && !p.choiceSeen?.includes(key),
+      };
+    });
   return { npc: npc.id, name: npc.name, choices };
 }
 

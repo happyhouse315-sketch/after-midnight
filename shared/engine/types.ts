@@ -16,6 +16,12 @@ export interface PlayerState {
   talked: string[];
   evidence: string[]; // 개인 수첩
   dialogue?: { npc: string; node: string } | null; // 진행 중인 대화
+  // ── 편의성 기록 (플레이어별, 새 게임이면 비어서 시작) ──
+  talkSeen?: string[]; // 이미 출력된 대사 `npc:node:variant`
+  asked?: string[]; // 이미 한 질문 `npc:choiceKey`
+  choiceSeen?: string[]; // 목록에서 이미 본 질문 (NEW 판정)
+  hubSeen?: string[]; // 질문 목록을 한 번 이상 본 노드 `npc:node`
+  examined?: Record<string, { r: 'done' | 'locked'; text: string }>; // 조사 기록 `object/interaction`
 }
 
 export interface DangerState {
@@ -88,6 +94,7 @@ export interface GameState {
   report: { draft: ReportDraft; signed: Seat[] };
   result: ResultState | null;
   timers: Record<string, { deadline: number; label?: string }>;
+  archived: string[]; // 공동 보드에서 기록철로 옮긴 증거 (데이터는 sharedEvidence 에 그대로 남음)
 }
 
 /* ───────── 행동 (클라이언트 → 서버) ───────── */
@@ -128,6 +135,7 @@ export type ActionError =
 
 export interface EvidenceCard extends Evidence {
   shared: boolean;
+  archived?: boolean;
 }
 
 export interface ViewObject {
@@ -135,8 +143,18 @@ export interface ViewObject {
   name: string;
   sprite: string;
   pos: [number, number];
-  interactions: { id: string; label: string; done: boolean; together: boolean }[];
+  interactions: {
+    id: string;
+    label: string;
+    done: boolean;
+    together: boolean;
+    /** 나 기준: new 처음 / seen 이미 결과를 봄 / locked 시도했지만 막힘 / retry 막혔었는데 지금은 가능 */
+    status: 'new' | 'seen' | 'locked' | 'retry';
+    record?: string; // 내가 마지막으로 본 결과 (다시 보기용)
+  }[];
   done: boolean; // 모든 1회성 조사 완료
+  /** 나 기준 오브젝트 상태 */
+  state: 'new' | 'partial' | 'seen' | 'retry';
 }
 
 export interface ViewLocation {
@@ -195,7 +213,12 @@ export interface PlayerView {
   board: EvidenceCard[];
   log: LogEntry[];
   env: EnvState[];
-  dialogue: { npc: string; name: string; choices: { index: number; label: string }[] } | null;
+  dialogue: {
+    npc: string;
+    name: string;
+    choices: { index: number; label: string; asked: boolean; isNew: boolean; nav: boolean; exit: boolean }[];
+  } | null;
+  archive: EvidenceCard[]; // 기록철 (공동)
   testimonies: ViewTestimony[];
   danger: ViewDanger | null;
   report: ViewReport | null;
