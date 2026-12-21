@@ -36,6 +36,8 @@ export interface ReportDraft {
   motive?: string;
   truth?: string;
   keyEvidence: string[];
+  /** 추가 문항 답 { 문항 id: 보기 id } */
+  extra?: Record<string, string>;
 }
 
 export interface ResultState {
@@ -47,6 +49,8 @@ export interface ResultState {
   truth: boolean;
   keyHit: number;
   keyTotal: number;
+  /** 추가 문항 정답 여부 */
+  extra?: Record<string, boolean>;
 }
 
 export type LogKind = 'narration' | 'scene' | 'scare' | 'evidence' | 'system' | 'move' | 'share';
@@ -113,7 +117,7 @@ export type GameAction =
   | { type: 'stall'; index: number }
   | { type: 'openReport' }
   | { type: 'closeReport' }
-  | { type: 'reportEdit'; field: 'culprit' | 'motive' | 'truth'; value: string }
+  | { type: 'reportEdit'; field: string; value: string } // culprit | motive | truth | 추가 문항 id
   | { type: 'reportEvidence'; evidence: string[] }
   | { type: 'sign'; value: boolean };
 
@@ -193,12 +197,13 @@ export interface ViewReport {
   motive: { prompt: string; options: { id: string; text: string }[] };
   truth: { prompt: string; options: { id: string; text: string }[] };
   keyEvidence: { prompt: string; pick: number };
+  extra: { id: string; prompt: string; options: { id: string; text: string }[] }[];
   draft: ReportDraft;
   signed: Seat[];
 }
 
 export interface ViewResult extends ResultState {
-  reveal: { culprit: string; motive: string; truth: string; keyEvidence: string[] };
+  reveal: { culprit: string; motive: string; truth: string; keyEvidence: string[]; extra?: Record<string, string> };
 }
 
 export interface PlayerView {

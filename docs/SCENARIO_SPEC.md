@@ -83,6 +83,7 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 | 단계 | `{ "phase": "investigation" }` | |
 | 타이머 | `{ "timerExpired": "kang" }` / `{ "timerRunning": "kang" }` | `startTimer`로 시작한 타이머 |
 | 상대 위치 | `{ "at": "yard", "who": "partner" }` | `who`: actor(기본)·partner·both |
+| 좌석 | `{ "seat": "p1" }` | 지금 행동하는 사람이 p1(한도윤)/p2(서지헌)일 때. 한 사람만 찾을 수 있는 단서에 `requires`로 사용 |
 
 ---
 
@@ -144,12 +145,24 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 
 | 종류 | 지금 있는 키 | 추가하는 곳 |
 |---|---|---|
-| 배경 `background` | `police_office`, `hallway`, `archive` | `src/game/art/backgrounds.ts` |
+| 배경 `background` | `police_office`, `hallway`, `archive`, 병원(EP.01), 산장 `lodge_*`·`snow_gazebo`·`snow_cliff` | `src/game/art/backgrounds.ts` |
 | 오브젝트 `sprite` | `desk`, `footprints`, `shelf`, `box`, `phone`, `door` | `src/game/art/sprites.ts` |
 | NPC `sprite` | `guard`, `cleaner`, `doctor` (그 외 키는 이름으로 외형 자동 생성) | `src/game/art/sprites.ts` |
 | 증거 `icon` | `notebook`, `key`, `footprint`, `mop`, `flask`, `photo`, `letter`, `knife`, `phone`, `watch`, `blood`, `pill`, `ring`, `cctv`, `map`, `ticket` | `src/game/art/sprites.ts` |
 
 새 시나리오에 필요한 배경·소품 목록을 주면 도트 그림을 추가해 드립니다.
+
+### 날씨 효과
+
+`environment` 효과의 `fx`에 `snow`(눈), `heavySnow`(폭설)를 쓸 수 있습니다. 장소 `ambience`에 `snow`를 넣으면 그 장소에서만 창밖에 눈이 내립니다. 배경에 `outdoor: true`가 있으면 화면 전체에 내립니다.
+
+### 증거 이미지 (선택)
+
+증거에 `"image": "ep02-note"`처럼 키를 적고, 같은 이름의 그림 파일을 `scenarios/<에피소드>/images/ep02-note.png`(또는 jpg·jpeg·webp)에 두면 증거 창에 그림이 뜹니다.
+
+- 그림은 **공개 사이트에 들어가지 않습니다.** 업로드 도구가 Supabase에 올리고, 서버는 **그 증거 카드를 가진 사람에게만** 그림을 내려줍니다.
+- 파일이 없으면 글 설명만 보입니다. 그림을 바꾸려면 파일만 교체하고 업로드 도구를 다시 실행하세요.
+- 키 이름은 플레이어 화면 데이터에 보이므로 **내용을 암시하지 않는 이름**(예: `ep02-photo`)을 쓰세요. 한 장 1.5MB 이하를 권장합니다.
 
 ### 개별 탐색과 공동 탐색의 표시 방식
 
@@ -203,6 +216,9 @@ VS Code에서는 파일 첫 줄의 `"$schema"` 덕분에 자동완성과 오류 
 - 점수 = 범인 40 + 동기 20 + 전말 20 + 결정적 증거 20 (기본, `solution.weights`로 조절)
 - 엔딩은 `priority`가 높은 것부터 검사해 처음 맞는 것을 고릅니다. 엔딩 조건에는 일반 조건식 외에 `score`, `culpritCorrect`도 쓸 수 있습니다.
 - **가장 낮은 엔딩은 `{ "score": { "gte": 0 } }`으로 두세요.** 어떤 경우에도 엔딩이 정해집니다.
+- **추가 문항** `report.extra`: `[{ "id": "q_place", "prompt": "…", "options": [{ "id": "…", "text": "…" }] }]`. 정답은 `solution.extra: { "q_place": "p_gazebo" }`, 배점은 `solution.weights.extra: { "q_place": 5 }`(기본 10). 모든 문항에 답해야 서명할 수 있습니다.
+- **문항별 정답 조건** (엔딩·에필로그 전용): `{ "correct": "q_place" }`, 틀렸을 때는 `{ "correct": "q_place", "eq": false }`. `culprit`·`motive`·`truth`도 쓸 수 있습니다.
+- **에필로그** `epilogue: [{ "when": 조건, "scene": "장면" }]`: 엔딩 장면 뒤에, 조건이 맞는 장면을 적힌 순서대로 모두 이어서 보여 줍니다. 한 엔딩 안에서 결말을 갈래로 나눌 때 씁니다.
 
 ```json
 "endings": [

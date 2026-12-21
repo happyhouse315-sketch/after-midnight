@@ -9,3 +9,4 @@ supabase/functions/_shared
 scenarios/*
 !scenarios/ep00-tutorial/
 tests/ep01*.test.ts
+tests/ep02*.test.ts

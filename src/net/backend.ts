@@ -41,6 +41,11 @@ export interface Backend {
   getView(room: RoomSnapshot): Promise<PlayerView>;
   /** 내 뷰가 바뀔 때마다 콜백 (상대의 행동 포함) */
   subscribeGame(room: RoomSnapshot, onView: (v: PlayerView) => void): () => void;
+  /**
+   * 증거 이미지 (data URL 또는 URL). 내가 가진 증거일 때만 받을 수 있고,
+   * 아직 이미지가 준비되지 않았으면 null → 화면은 글 설명만 보여줌.
+   */
+  evidenceImage(room: RoomSnapshot, evidenceId: string): Promise<string | null>;
   loadChat(roomId: string): Promise<ChatMessage[]>;
   sendChat(roomId: string, body: string): Promise<void>;
   subscribeChat(roomId: string, onMessage: (m: ChatMessage) => void): () => void;

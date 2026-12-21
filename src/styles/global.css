@@ -675,3 +675,10 @@ p { margin: 0; }
 @media (max-width: 640px) {
   .dialog--portrait { --pt: clamp(60px, 18cqw, 96px); }
 }
+
+/* 증거 이미지 */
+.evidence-image { display: block; width: 100%; padding: 0; margin: 0 0 10px; border: 2px solid #5a5248; background: #0b0b10; cursor: zoom-in; }
+.evidence-image img { display: block; width: 100%; height: auto; max-height: 52vh; object-fit: contain; }
+.evidence-image--loading { padding: 28px 8px; text-align: center; color: var(--dim, #8a8796); font-size: 13px; cursor: default; }
+.evidence-zoom { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.92); display: grid; place-items: center; cursor: zoom-out; padding: 12px; animation: fade .15s; }
+.evidence-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; }

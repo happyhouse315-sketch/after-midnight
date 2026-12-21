@@ -79,6 +79,7 @@ export function normalize(s: GameState): GameState {
   s.danger ??= null;
   s.report ??= { draft: { keyEvidence: [] }, signed: [] };
   s.report.draft.keyEvidence ??= [];
+  s.report.draft.extra ??= {};
   s.result ??= null;
   s.timers ??= {};
   s.archived ??= [];
@@ -353,13 +354,22 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
 
     case 'reportEdit': {
       const f = ep.report;
-      const valid =
-        a.field === 'culprit' ? f.culprit.options.includes(a.value)
-        : a.field === 'motive' ? f.motive.options.some((o) => o.id === a.value)
-        : f.truth.options.some((o) => o.id === a.value);
-      if (!valid) return 'BAD_REPORT';
-      if (s.report.draft[a.field] === a.value) return;
-      s.report.draft[a.field] = a.value;
+      const d = s.report.draft;
+      if (a.field === 'culprit' || a.field === 'motive' || a.field === 'truth') {
+        const valid =
+          a.field === 'culprit' ? f.culprit.options.includes(a.value)
+          : a.field === 'motive' ? f.motive.options.some((o) => o.id === a.value)
+          : f.truth.options.some((o) => o.id === a.value);
+        if (!valid) return 'BAD_REPORT';
+        if (d[a.field] === a.value) return;
+        d[a.field] = a.value;
+      } else {
+        const q = f.extra?.find((x) => x.id === a.field);
+        if (!q || !q.options.some((o) => o.id === a.value)) return 'BAD_REPORT';
+        d.extra ??= {};
+        if (d.extra[a.field] === a.value) return;
+        d.extra[a.field] = a.value;
+      }
       s.report.signed = []; // 내용이 바뀌면 서명 무효
       return;
     }
@@ -374,7 +384,8 @@ function handle(ctx: Ctx, a: GameAction): ActionError | undefined {
 
     case 'sign': {
       const d = s.report.draft;
-      if (a.value && (!d.culprit || !d.motive || !d.truth || d.keyEvidence.length === 0)) return 'BAD_REPORT';
+      const extraDone = (ep.report.extra ?? []).every((q) => d.extra?.[q.id]);
+      if (a.value && (!d.culprit || !d.motive || !d.truth || d.keyEvidence.length === 0 || !extraDone)) return 'BAD_REPORT';
       s.report.signed = s.report.signed.filter((x) => x !== actor);
       if (a.value) s.report.signed.push(actor);
       if (s.report.signed.length === 2) finalize(ctx);
@@ -480,25 +491,34 @@ function finalize(ctx: Ctx) {
   const keyTotal = Math.min(ep.report.keyEvidence.pick, sol.keyEvidence.length);
   const keyHit = d.keyEvidence.filter((x) => sol.keyEvidence.includes(x)).length;
   const r = { culprit: d.culprit === sol.culprit, motive: d.motive === sol.motive, truth: d.truth === sol.truth };
-  const max = w.culprit + w.motive + w.truth + w.keyEvidence;
-  const raw = (r.culprit ? w.culprit : 0) + (r.motive ? w.motive : 0) + (r.truth ? w.truth : 0) + w.keyEvidence * Math.min(1, keyHit / Math.max(1, keyTotal));
+  const extraQs = ep.report.extra ?? [];
+  const extra = Object.fromEntries(extraQs.map((q) => [q.id, !!d.extra?.[q.id] && d.extra[q.id] === sol.extra?.[q.id]]));
+  const wx = (id: string) => sol.weights?.extra?.[id] ?? 10;
+  const max = w.culprit + w.motive + w.truth + w.keyEvidence + extraQs.reduce((t, q) => t + wx(q.id), 0);
+  const raw =
+    (r.culprit ? w.culprit : 0) + (r.motive ? w.motive : 0) + (r.truth ? w.truth : 0) +
+    w.keyEvidence * Math.min(1, keyHit / Math.max(1, keyTotal)) +
+    extraQs.reduce((t, q) => t + (extra[q.id] ? wx(q.id) : 0), 0);
   const score = Math.round((raw / max) * 100);
+  const correct: Record<string, boolean> = { ...extra, ...r };
 
-  const ending = [...ep.endings].sort((a, b) => b.priority - a.priority).find((e) => evaluateEnding(e.when, ctx, score, r.culprit)) ??
+  const ending = [...ep.endings].sort((a, b) => b.priority - a.priority).find((e) => evaluateEnding(e.when, ctx, score, correct)) ??
     [...ep.endings].sort((a, b) => a.priority - b.priority)[0];
-  const result: ResultState = { endingId: ending.id, title: ending.title, score, ...r, keyHit, keyTotal };
+  const result: ResultState = { endingId: ending.id, title: ending.title, score, ...r, keyHit, keyTotal, ...(extraQs.length ? { extra } : {}) };
   s.result = result;
   s.phase = 'ending';
   s.danger = null;
   log(ctx, 'both', 'system', '📝 최종 보고서가 제출되었다.');
   playScene(ctx, ending.scene, 'both');
+  for (const ep2 of ending.epilogue ?? []) if (evaluateEnding(ep2.when, ctx, score, correct)) playScene(ctx, ep2.scene, 'both');
 }
 
-function evaluateEnding(c: EndingCondition, ctx: Ctx, score: number, culpritCorrect: boolean): boolean {
+function evaluateEnding(c: EndingCondition, ctx: Ctx, score: number, correct: Record<string, boolean>): boolean {
   if ('score' in c) return (c.score.gte === undefined || score >= c.score.gte) && (c.score.lte === undefined || score <= c.score.lte);
-  if ('culpritCorrect' in c) return c.culpritCorrect === culpritCorrect;
-  if ('all' in c) return (c.all as EndingCondition[]).every((x) => evaluateEnding(x, ctx, score, culpritCorrect));
-  if ('any' in c) return (c.any as EndingCondition[]).some((x) => evaluateEnding(x, ctx, score, culpritCorrect));
+  if ('culpritCorrect' in c) return c.culpritCorrect === correct.culprit;
+  if ('correct' in c) return !!correct[c.correct] === (c.eq ?? true);
+  if ('all' in c) return (c.all as EndingCondition[]).every((x) => evaluateEnding(x, ctx, score, correct));
+  if ('any' in c) return (c.any as EndingCondition[]).some((x) => evaluateEnding(x, ctx, score, correct));
   return evaluate(c, ctx.ep, ctx.s, ctx.actor);
 }
 

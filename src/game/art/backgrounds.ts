@@ -9,8 +9,10 @@ export const FLOOR_Y = 64; // 바닥 시작선
 
 export interface Background {
   draw(ctx: CanvasRenderingContext2D): void;
-  /** 비가 보이는 창문 영역 */
+  /** 비·눈이 보이는 창문 영역 */
   window?: { x: number; y: number; w: number; h: number };
+  /** 야외: 눈이 화면 전체에 내림 */
+  outdoor?: boolean;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -387,6 +389,232 @@ Object.assign(BACKGROUNDS, {
       c.fillStyle = 'rgba(200,210,190,0.08)';
       c.beginPath(); c.moveTo(150, 0); c.lineTo(160, 0); c.lineTo(110, 90); c.lineTo(80, 90); c.closePath(); c.fill();
       for (let i = 0; i < 7; i++) rect(c, '#bdb8aa', 10 + (i % 4) * 38 + (i > 3 ? 18 : 0), i > 3 ? 27 : 41, 3, 2);
+    },
+  },
+} as Record<string, Background>);
+
+
+// ───────────── 산장 설원장 (EP.02) — 흐린 겨울 아침, 통나무 벽 ─────────────
+function logWall(c: Ctx, a = '#3a2a1e', b = '#2e2118') {
+  for (let y = 0; y < FLOOR_Y; y += 5) { rect(c, a, 0, y, BW, 4); rect(c, b, 0, y + 4, BW, 1); }
+  const r = rng(31);
+  for (let i = 0; i < 30; i++) rect(c, b, Math.floor(r() * BW), Math.floor(r() * 12) * 5 + 2, 1, 1);
+  rect(c, '#0b0a0f', 0, FLOOR_Y - 2, BW, 2);
+}
+function plankFloor(c: Ctx, a = '#4a3524', b = '#3e2c1e') {
+  for (let y = FLOOR_Y; y < BH; y += 3) rect(c, (y / 3) % 2 ? a : b, 0, y, BW, 3);
+  for (let x = 6; x < BW; x += 22) rect(c, '#2a1d14', x, FLOOR_Y, 1, BH - FLOOR_Y);
+}
+function snowWindow(c: Ctx, w: { x: number; y: number; w: number; h: number }) {
+  for (let y = 0; y < w.h; y++) rect(c, y < w.h * 0.6 ? '#8a94a2' : '#b9c3cf', w.x, w.y + y, w.w, 1);
+  const r = rng(w.x + w.y);
+  for (let x = w.x; x < w.x + w.w; x += 5) {
+    const h = 4 + Math.floor(r() * (w.h * 0.5));
+    for (let k = 0; k < h; k++) rect(c, '#3c4a44', x + Math.floor((h - k) / 4), w.y + w.h - 3 - k, Math.max(1, Math.floor(k / 2)), 1);
+  }
+  rect(c, '#e6ecf2', w.x, w.y + w.h - 3, w.w, 3);
+  rect(c, '#2a1d14', w.x - 2, w.y - 2, w.w + 4, 2); rect(c, '#2a1d14', w.x - 2, w.y + w.h, w.w + 4, 3);
+  rect(c, '#2a1d14', w.x - 2, w.y, 2, w.h); rect(c, '#2a1d14', w.x + w.w, w.y, 2, w.h);
+  rect(c, '#2a1d14', w.x + Math.floor(w.w / 2) - 1, w.y, 2, w.h);
+  rect(c, '#e6ecf2', w.x - 1, w.y + w.h, w.w + 2, 1); // 창턱의 눈
+}
+function lamp(c: Ctx, x: number) {
+  rect(c, '#2a1d14', x, 0, 1, 6); rect(c, '#6a4a2a', x - 3, 6, 7, 3); rect(c, '#f0c878', x - 1, 9, 3, 1);
+  c.fillStyle = 'rgba(240,200,120,0.07)'; c.beginPath(); c.moveTo(x - 2, 10); c.lineTo(x + 3, 10); c.lineTo(x + 18, FLOOR_Y); c.lineTo(x - 17, FLOOR_Y); c.closePath(); c.fill();
+}
+function snowGround(c: Ctx, top: number, seed: number) {
+  for (let y = top; y < BH; y++) rect(c, y % 5 ? '#dfe6ee' : '#d2dae4', 0, y, BW, 1);
+  const r = rng(seed);
+  for (let i = 0; i < 26; i++) rect(c, '#bcc6d2', Math.floor(r() * BW), top + 2 + Math.floor(r() * (BH - top - 3)), 3 + Math.floor(r() * 6), 1);
+}
+function greySky(c: Ctx, h: number) {
+  for (let y = 0; y < h; y++) rect(c, y < h / 2 ? '#6e7886' : '#87919e', 0, y, BW, 1);
+}
+function pines(c: Ctx, base: number, seed: number, color = '#2e3c38') {
+  const r = rng(seed);
+  for (let x = -4; x < BW; x += 7 + Math.floor(r() * 6)) {
+    const h = 10 + Math.floor(r() * 18);
+    for (let k = 0; k < h; k++) rect(c, color, x + Math.floor((h - k) / 3), base - k, Math.max(1, Math.floor((2 * k) / 3)), 1);
+    rect(c, '#e6ecf2', x + Math.floor(h / 3) - 1, base - h + 2, 2, 1);
+  }
+}
+function roomBase(c: Ctx, win: { x: number; y: number; w: number; h: number }, tint: string) {
+  logWall(c); plankFloor(c); snowWindow(c, win);
+  bed(c, 100, 50, 40);
+  rect(c, tint, 102, 52, 36, 2);
+  rect(c, '#2b1f18', 10, 40, 22, 24); rect(c, '#3b2d22', 8, 38, 26, 3); // 서랍장
+  lamp(c, 60);
+}
+
+const DINING_WIN = { x: 12, y: 10, w: 30, h: 26 };
+const KITCHEN_WIN = { x: 116, y: 10, w: 24, h: 18 };
+const LOBBY_WIN = { x: 6, y: 12, w: 18, h: 30 };
+const LOUNGE_WIN = { x: 110, y: 8, w: 40, h: 28 };
+const ANNEX_WIN = { x: 100, y: 10, w: 30, h: 22 };
+const BOOT_WIN = { x: 70, y: 8, w: 14, h: 12 };
+const HALL_WIN = { x: 146, y: 12, w: 10, h: 20 };
+const ROOM_WIN = { x: 66, y: 10, w: 24, h: 20 };
+const OFFICE2_WIN = { x: 100, y: 10, w: 20, h: 16 };
+
+Object.assign(BACKGROUNDS, {
+  lodge_dining: {
+    window: DINING_WIN,
+    draw(c: Ctx) {
+      logWall(c); plankFloor(c); snowWindow(c, DINING_WIN);
+      // 크리스마스 장식 줄
+      for (let x = 50; x < 156; x += 4) rect(c, (x / 4) % 3 === 0 ? '#a8322e' : (x / 4) % 3 === 1 ? '#3e6a3a' : '#e8c070', x, 6 + Math.round(Math.sin(x / 9) * 2), 2, 2);
+      // 긴 식탁 (원근)
+      rect(c, '#5a3d2b', 44, 52, 110, 5); rect(c, '#3b281c', 46, 57, 106, 3);
+      for (let i = 0; i < 6; i++) { rect(c, '#2b1f18', 50 + i * 18, 44, 8, 8); rect(c, '#1d1410', 51 + i * 18, 45, 6, 6); } // 의자 등받이
+      for (let i = 0; i < 6; i++) rect(c, '#f2ecd6', 52 + i * 18, 51, 5, 1);
+      // 작은 트리
+      rect(c, '#2e4a32', 146, 30, 1, 1); for (let k = 0; k < 16; k++) rect(c, '#2e4a32', 146 - Math.floor(k / 2), 30 + k, k, 1);
+      rect(c, '#3b281c', 145, 46, 3, 4); rect(c, '#e8c070', 146, 29, 1, 1);
+      lamp(c, 80); lamp(c, 120);
+    },
+  },
+  lodge_kitchen: {
+    window: KITCHEN_WIN,
+    draw(c: Ctx) {
+      logWall(c, '#3e2e22', '#30231a'); for (let y = FLOOR_Y; y < BH; y += 4) for (let x = (y / 4) % 2 ? 0 : 4; x < BW; x += 8) rect(c, '#36302a', x, y, 4, 4);
+      snowWindow(c, KITCHEN_WIN);
+      // 화덕
+      rect(c, '#2a2a30', 8, 30, 30, 34); rect(c, '#1a1a1e', 12, 44, 22, 14); rect(c, '#e8803a', 16, 52, 14, 3); rect(c, '#3a3a40', 18, 0, 8, 30);
+      // 조리대 + 도마
+      rect(c, '#5a3d2b', 44, 46, 64, 4); rect(c, '#3b281c', 46, 50, 60, 14);
+      rect(c, '#a8865a', 70, 43, 18, 3); rect(c, '#f2ecd6', 74, 41, 8, 2);
+      // 냉장고
+      rect(c, '#b8bcc4', 132, 28, 20, 36); rect(c, '#9aa0aa', 132, 44, 20, 1); rect(c, '#5a5e66', 148, 34, 1, 6);
+      // 매달린 냄비
+      for (let i = 0; i < 4; i++) { rect(c, '#2a1d14', 50 + i * 12, 4, 1, 10); rect(c, '#6a6e76', 47 + i * 12, 14, 7, 5); }
+    },
+  },
+  lodge_lobby: {
+    window: LOBBY_WIN,
+    draw(c: Ctx) {
+      logWall(c); plankFloor(c); snowWindow(c, LOBBY_WIN);
+      // 사진 액자들
+      for (let i = 0; i < 5; i++) { rect(c, '#6a5a3a', 30 + i * 12, 14 + (i % 2) * 4, 10, 12); rect(c, '#2a2c33', 31 + i * 12, 15 + (i % 2) * 4, 8, 10); rect(c, '#8a8f9a', 33 + i * 12, 18 + (i % 2) * 4, 4, 5); }
+      // 프런트
+      rect(c, '#5a3d2b', 96, 44, 54, 4); rect(c, '#3b281c', 98, 48, 50, 16); rect(c, '#e8c070', 110, 42, 2, 2);
+      // 열쇠 보드
+      rect(c, '#3b281c', 120, 14, 30, 18); for (let i = 0; i < 12; i++) rect(c, '#c9a55a', 123 + (i % 6) * 4, 17 + Math.floor(i / 6) * 7, 1, 3);
+      // 사슴뿔 장식
+      rect(c, '#bfae8a', 88, 8, 1, 6); rect(c, '#bfae8a', 86, 8, 2, 1); rect(c, '#bfae8a', 92, 8, 1, 6); rect(c, '#bfae8a', 93, 8, 2, 1); rect(c, '#5a3d2b', 88, 13, 5, 3);
+      lamp(c, 70);
+    },
+  },
+  lodge_lounge: {
+    window: LOUNGE_WIN,
+    draw(c: Ctx) {
+      logWall(c); plankFloor(c, '#3a2a20', '#33251c'); snowWindow(c, LOUNGE_WIN);
+      // 벽난로 (돌)
+      for (let y = 16; y < FLOOR_Y; y += 4) for (let x = (y / 4) % 2 ? 34 : 38; x < 78; x += 8) rect(c, '#4a4a52', x, y, 7, 3);
+      rect(c, '#111014', 46, 40, 24, 24); rect(c, '#8a3a1e', 52, 58, 12, 2); rect(c, '#e8803a', 56, 57, 3, 1);
+      rect(c, '#3b281c', 32, 14, 48, 3);
+      // 러그 + 소파
+      rect(c, '#6b2430', 20, 72, 80, 10); rect(c, '#8a3a40', 24, 74, 72, 6);
+      rect(c, '#4a3a2e', 86, 56, 40, 8); rect(c, '#5a4a3a', 86, 50, 40, 6); rect(c, '#a8a290', 100, 54, 12, 2);
+    },
+  },
+  lodge_annex: {
+    window: ANNEX_WIN,
+    draw(c: Ctx) {
+      logWall(c, '#43301f', '#362719'); plankFloor(c); snowWindow(c, ANNEX_WIN);
+      // 술자리 탁자
+      rect(c, '#5a3d2b', 30, 54, 50, 4); rect(c, '#3b281c', 34, 58, 3, 10); rect(c, '#3b281c', 73, 58, 3, 10);
+      rect(c, '#2a2a30', 40, 46, 3, 8); rect(c, '#c9a55a', 41, 47, 1, 6); // 술병
+      for (let i = 0; i < 3; i++) rect(c, '#a9b6c4', 50 + i * 8, 50, 3, 4);
+      // 침상 두 개
+      bed(c, 6, 56, 20); bed(c, 132, 56, 24);
+      lamp(c, 55);
+    },
+  },
+  lodge_bootroom: {
+    window: BOOT_WIN,
+    draw(c: Ctx) {
+      logWall(c, '#35281e', '#2a2018'); for (let y = FLOOR_Y; y < BH; y += 4) rect(c, (y / 4) % 2 ? '#2e2a26' : '#26231f', 0, y, BW, 4);
+      snowWindow(c, BOOT_WIN);
+      // 옷걸이
+      rect(c, '#2a1d14', 10, 14, 50, 2); for (let i = 0; i < 4; i++) { rect(c, '#2a1d14', 14 + i * 12, 16, 1, 3); rect(c, ['#4a4a52', '#3e5a3a', '#25304b', '#5a3d2b'][i], 11 + i * 12, 19, 8, 18); }
+      // 물웅덩이
+      rect(c, '#5a6676', 20, 80, 40, 2); rect(c, '#7a8696', 28, 80, 12, 1);
+      // 뒷문
+      rect(c, '#2b1f18', 132, 18, 22, 46); rect(c, '#3b2d22', 134, 20, 18, 42); rect(c, '#c9a55a', 136, 42, 2, 2);
+      rect(c, '#dfe6ee', 132, 62, 22, 2); // 문틈으로 들어온 눈
+    },
+  },
+  snow_gazebo: {
+    outdoor: true,
+    draw(c: Ctx) {
+      greySky(c, 50);
+      // 먼 산
+      for (let x = 0; x < BW; x++) { const h = 10 + Math.round(Math.sin(x / 13) * 5 + Math.sin(x / 5) * 2); rect(c, '#9aa4b2', x, 44 - h, 1, h); }
+      pines(c, 50, 7, '#3a4844');
+      snowGround(c, 50, 3);
+      // 정자 (붉은 기둥, 눈 쌓인 지붕)
+      rect(c, '#e6ecf2', 44, 18, 72, 4); rect(c, '#5a3d2b', 48, 22, 64, 4); rect(c, '#e6ecf2', 52, 14, 56, 4);
+      for (const x of [52, 72, 88, 106]) rect(c, '#a8322e', x, 26, 3, 34);
+      rect(c, '#a8322e', 50, 46, 62, 2); rect(c, '#7a2420', 50, 48, 62, 1); // 난간
+      rect(c, '#bcc6d2', 48, 60, 66, 2);
+      // 계곡 쪽 낭떠러지 (오른쪽)
+      rect(c, '#9aa4b2', 140, 54, 20, 36); rect(c, '#5a6676', 144, 54, 1, 36);
+    },
+  },
+  snow_cliff: {
+    outdoor: true,
+    draw(c: Ctx) {
+      greySky(c, 40);
+      for (let x = 0; x < BW; x++) { const h = 14 + Math.round(Math.sin(x / 11) * 6); rect(c, '#9aa4b2', x, 40 - h, 1, h); }
+      pines(c, 40, 19, '#4a5854');
+      // 비탈 (아래로 꺼지는 계곡)
+      for (let y = 40; y < BH; y++) { const edge = 20 + Math.floor((y - 40) * 1.6); rect(c, '#dfe6ee', 0, y, Math.min(BW, edge + 40), 1); rect(c, '#7a8696', Math.min(BW, edge + 40), y, BW, 1); }
+      for (let y = 46; y < BH; y += 3) rect(c, '#5a6676', 60 + Math.floor((y - 40) * 1.6), y, 30, 1);
+      // 낡은 난간
+      for (let x = 14; x < 70; x += 12) rect(c, '#5a3d2b', x, 40, 2, 14);
+      rect(c, '#5a3d2b', 12, 42, 60, 2); rect(c, '#3b281c', 72, 46, 10, 2); // 끊긴 끝
+    },
+  },
+  lodge_hall2: {
+    window: HALL_WIN,
+    draw(c: Ctx) {
+      logWall(c); plankFloor(c); snowWindow(c, HALL_WIN);
+      [8, 50, 96].forEach((x) => { rect(c, '#2b1f18', x, 22, 22, 42); rect(c, '#4a3524', x + 2, 24, 18, 40); rect(c, '#c9a55a', x + 16, 44, 2, 2); rect(c, '#d8d2c0', x + 7, 28, 8, 3); });
+      rect(c, '#6b2430', 0, 76, BW, 6); // 복도 러너
+      lamp(c, 40); lamp(c, 86); lamp(c, 130);
+    },
+  },
+  lodge_room_ms: { window: ROOM_WIN, draw(c: Ctx) { roomBase(c, ROOM_WIN, '#d8d2c0'); rect(c, '#2a2a30', 40, 52, 22, 12); } },
+  lodge_room_sh: { window: ROOM_WIN, draw(c: Ctx) { roomBase(c, ROOM_WIN, '#3e5a3a'); rect(c, '#2a2a30', 110, 46, 4, 4); rect(c, '#2a2a30', 120, 47, 6, 3); for (let i = 0; i < 5; i++) rect(c, '#d8d2c0', 38 + i * 5, 16 + (i % 2) * 3, 4, 5); } },
+  lodge_room_jw: {
+    window: ROOM_WIN,
+    draw(c: Ctx) {
+      roomBase(c, ROOM_WIN, '#2b2b30');
+      rect(c, '#5a3d2b', 36, 48, 24, 3); rect(c, '#3b281c', 38, 51, 2, 13); rect(c, '#3b281c', 56, 51, 2, 13); // 작은 책상
+      rect(c, '#2b2b30', 46, 44, 4, 4); rect(c, '#8a8f9a', 47, 45, 2, 1); // 폴더폰
+      rect(c, '#f2ecd6', 40, 46, 4, 2);
+    },
+  },
+  lodge_office: {
+    window: OFFICE2_WIN,
+    draw(c: Ctx) {
+      logWall(c, '#34271d', '#2a1f17'); plankFloor(c); snowWindow(c, OFFICE2_WIN);
+      for (let i = 0; i < 6; i++) rect(c, i % 2 ? '#a8865a' : '#8a6a44', 8 + (i % 3) * 14, 50 - Math.floor(i / 3) * 10, 12, 10); // 상자 더미
+      rect(c, '#5a3d2b', 56, 50, 40, 4); rect(c, '#3b281c', 58, 54, 36, 10); rect(c, '#d8d2c0', 64, 47, 12, 3);
+      rect(c, '#2b1f18', 130, 16, 26, 48); rect(c, '#3b2d22', 132, 18, 22, 44); rect(c, '#2b1f18', 142, 18, 1, 44); // 장롱
+      lamp(c, 76);
+    },
+  },
+  lodge_garage: {
+    draw(c: Ctx) {
+      rect(c, '#1c1d21', 0, 0, BW, FLOOR_Y); for (let x = 0; x < BW; x += 6) rect(c, '#222328', x, 0, 3, FLOOR_Y);
+      rect(c, '#0b0a0f', 0, FLOOR_Y - 2, BW, 2);
+      for (let y = FLOOR_Y; y < BH; y += 4) rect(c, (y / 4) % 2 ? '#2a2a2e' : '#25252a', 0, y, BW, 4);
+      rect(c, '#3a3a40', 6, 4, 148, 6); for (let x = 10; x < 150; x += 10) rect(c, '#2a2a30', x, 5, 6, 4); // 셔터
+      // 공구 벽
+      rect(c, '#3b281c', 8, 20, 36, 24); for (let i = 0; i < 6; i++) rect(c, '#8a8f9a', 11 + i * 5, 24, 2, 10 + (i % 3) * 3);
+      rect(c, '#3a2a1a', 20, 70, 22, 6); rect(c, '#1a2232', 96, 82, 30, 2); // 기름 얼룩
+      lamp(c, 90);
     },
   },
 } as Record<string, Background>);

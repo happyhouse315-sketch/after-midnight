@@ -179,6 +179,7 @@ function reportView(ep: Episode, s: GameState): ViewReport {
     motive: { prompt: f.motive.prompt, options: f.motive.options },
     truth: { prompt: f.truth.prompt, options: f.truth.options },
     keyEvidence: f.keyEvidence,
+    extra: (f.extra ?? []).map((q) => ({ id: q.id, prompt: q.prompt, options: q.options })),
     draft: s.report.draft,
     signed: s.report.signed,
   };
@@ -194,6 +195,9 @@ function resultView(ep: Episode, s: GameState): ViewResult {
       motive: ep.report.motive.options.find((o) => o.id === sol.motive)?.text ?? '',
       truth: ep.report.truth.options.find((o) => o.id === sol.truth)?.text ?? '',
       keyEvidence: sol.keyEvidence.map((id) => ep.evidence.find((e) => e.id === id)?.name ?? id),
+      extra: Object.fromEntries(
+        (ep.report.extra ?? []).map((q) => [q.id, q.options.find((o) => o.id === sol.extra?.[q.id])?.text ?? '']),
+      ),
     },
   };
 }

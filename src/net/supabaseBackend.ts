@@ -183,6 +183,14 @@ export class SupabaseBackend implements Backend {
     return () => void this.db.removeChannel(ch);
   }
 
+  async evidenceImage(room: RoomSnapshot, evidenceId: string): Promise<string | null> {
+    try {
+      return (await this.rpc<string | null>('get_evidence_image', { p_room: room.id, p_evidence: evidenceId })) ?? null;
+    } catch {
+      return null; // 0004 미적용·권한 없음 → 글 설명만
+    }
+  }
+
   async loadChat(roomId: string): Promise<ChatMessage[]> {
     const { data, error } = await this.db
       .from('chat_messages')

@@ -150,7 +150,9 @@
         "thunder",
         "heavyRain",
         "silence",
-        "heartbeat"
+        "heartbeat",
+        "snow",
+        "heavySnow"
       ]
     },
     "phase": {
@@ -376,6 +378,17 @@
               "type": "string"
             }
           }
+        },
+        {
+          "required": [
+            "seat"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seat": {
+              "$ref": "#/$defs/seat"
+            }
+          }
         }
       ]
     },
@@ -412,6 +425,20 @@
           "additionalProperties": false,
           "properties": {
             "culpritCorrect": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "required": [
+            "correct"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "correct": {
+              "type": "string"
+            },
+            "eq": {
               "type": "boolean"
             }
           }
@@ -1080,6 +1107,10 @@
         },
         "details": {
           "type": "string"
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
         }
       }
     },
@@ -1628,6 +1659,33 @@
               "maximum": 5
             }
           }
+        },
+        "extra": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "prompt",
+              "options"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "$ref": "#/$defs/reportOption"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1672,7 +1730,19 @@
             },
             "keyEvidence": {
               "type": "number"
+            },
+            "extra": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
             }
+          }
+        },
+        "extra": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
           }
         }
       }
@@ -1702,6 +1772,25 @@
         },
         "scene": {
           "type": "string"
+        },
+        "epilogue": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "when",
+              "scene"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "$ref": "#/$defs/endingCondition"
+              },
+              "scene": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

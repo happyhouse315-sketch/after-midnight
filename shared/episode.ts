@@ -39,7 +39,8 @@ export type Condition =
   | { at: string; who?: 'actor' | 'partner' | 'both' } // 장소 id
   | { phase: GamePhase }
   | { timerExpired: string } // 시작된 타이머의 시간이 다 됨
-  | { timerRunning: string };
+  | { timerRunning: string }
+  | { seat: Seat }; // 행동하는 사람이 이 좌석일 때 (좌석별 역할 분담)
 
 export type GamePhase = 'investigation' | 'report' | 'ending';
 
@@ -66,7 +67,7 @@ export type Effect =
   | { type: 'clearTimer'; timer: string }
   | { type: 'resolveDanger'; success: boolean }; // 진행 중인 구조 이벤트를 강제로 끝냄 (NPC 가 대신 구조 등)
 
-export type EnvironmentFx = 'blackout' | 'flicker' | 'rain' | 'thunder' | 'heavyRain' | 'silence' | 'heartbeat';
+export type EnvironmentFx = 'blackout' | 'flicker' | 'rain' | 'thunder' | 'heavyRain' | 'silence' | 'heartbeat' | 'snow' | 'heavySnow';
 
 /* ───────────── 메타 (공개 정보) ───────────── */
 
@@ -159,6 +160,12 @@ export interface Evidence {
   description: string;
   /** 자세히 보기에서 추가로 보이는 텍스트 */
   details?: string;
+  /**
+   * 증거 이미지 키 — scenarios/<에피소드>/images/<키>.(png|jpg|jpeg|webp) 파일.
+   * 키만 카드에 실리고, 그림은 이 증거를 가진 플레이어만 따로 받아 갑니다.
+   * 파일이 없으면 글 설명만 보입니다(파일을 넣고 다시 업로드하면 바로 적용).
+   */
+  image?: string;
 }
 
 export interface Combination {
@@ -268,6 +275,14 @@ export interface ReportForm {
   motive: { prompt: string; options: ReportOption[] };
   truth: { prompt: string; options: ReportOption[] };
   keyEvidence: { prompt: string; pick: number }; // 공동 보드의 증거 중 n개 선택
+  /** 추가 문항 (선택). 동기·전말 뒤, 결정적 증거 앞에 순서대로 나옵니다 */
+  extra?: ReportQuestion[];
+}
+
+export interface ReportQuestion {
+  id: string; // culprit/motive/truth/keyEvidence 와 겹치면 안 됨
+  prompt: string;
+  options: ReportOption[];
 }
 
 export interface ReportOption {
@@ -281,7 +296,10 @@ export interface Solution {
   motive: string;
   truth: string;
   keyEvidence: string[]; // 이 중 몇 개를 맞혔는지로 채점
-  weights?: { culprit?: number; motive?: number; truth?: number; keyEvidence?: number }; // 기본 40/20/20/20
+  /** 추가 문항 정답 { 문항 id: 보기 id } */
+  extra?: Record<string, string>;
+  /** 기본 40/20/20/20, 추가 문항은 각 10. 합계로 나눠 100점 만점으로 환산 */
+  weights?: { culprit?: number; motive?: number; truth?: number; keyEvidence?: number; extra?: Record<string, number> };
 }
 
 export interface Ending {
@@ -291,12 +309,15 @@ export interface Ending {
   priority: number;
   when: EndingCondition;
   scene: string;
+  /** 본 장면 뒤에 조건이 맞는 장면을 순서대로 이어 붙임 (플레이어가 밝혀낸 내용에 따라 마무리 문장 분기) */
+  epilogue?: { when: EndingCondition; scene: string }[];
 }
 
 export type EndingCondition =
   | Condition
   | { score: { gte?: number; lte?: number } } // 0~100
   | { culpritCorrect: boolean }
+  | { correct: string; eq?: boolean } // 보고서 문항(culprit/motive/truth/추가 문항 id)을 맞혔는지
   | { all: EndingCondition[] }
   | { any: EndingCondition[] };
 

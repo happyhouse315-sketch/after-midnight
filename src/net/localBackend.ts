@@ -16,6 +16,13 @@ const SCENARIOS: Record<string, () => Promise<unknown>> =
     ? import.meta.glob('../../scenarios/*/episode.json', { import: 'default' })
     : {};
 
+/**
+ * 🔒 로컬 모드 전용: 증거 이미지는 번들에 넣지 않고, 내 컴퓨터의 개발 서버가
+ * scenarios/<에피소드>/images/ 에서 바로 읽어 줍니다 (vite.config.ts 의 scenarioImages 플러그인).
+ * 온라인 빌드에는 그림 파일이 전혀 들어가지 않습니다.
+ */
+const LOCAL_IMAGES = import.meta.env.DEV || import.meta.env.VITE_BACKEND === 'local';
+
 async function loadEpisode(id: string): Promise<Episode> {
   const key = Object.keys(SCENARIOS).find((k) => k.includes(`/${id}/`));
   if (!key) throw new GameError('EPISODE_NOT_FOUND');
@@ -269,6 +276,21 @@ export class LocalBackend implements Backend {
       window.removeEventListener('am-local-change', h);
       window.removeEventListener('storage', h);
     };
+  }
+
+  async evidenceImage(room: RoomSnapshot, evidenceId: string): Promise<string | null> {
+    const view = await this.getView(room);
+    const card = [...view.notebook, ...view.board, ...view.archive].find((c) => c.id === evidenceId);
+    if (!card?.image) return null;
+    if (!LOCAL_IMAGES) return null;
+    const url = `${import.meta.env.BASE_URL}__scenario-images/${encodeURIComponent(room.episodeId)}/${encodeURIComponent(card.image)}`;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null; // 파일이 아직 없으면 글 설명만
+      return URL.createObjectURL(await res.blob());
+    } catch {
+      return null;
+    }
   }
 
   async loadChat(roomId: string): Promise<ChatMessage[]> {

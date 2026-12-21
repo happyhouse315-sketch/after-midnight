@@ -65,6 +65,7 @@ export function evaluate(c: Condition | undefined, ep: Episode, state: GameState
         : state.players[actor].location === c.at;
   }
   if ('phase' in c) return state.phase === c.phase;
+  if ('seat' in c) return actor === c.seat;
   if ('timerExpired' in c) {
     const t = state.timers?.[c.timerExpired];
     return !!t && now() >= t.deadline;

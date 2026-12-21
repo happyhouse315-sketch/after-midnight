@@ -4,6 +4,7 @@ import type { EvidenceCard, PlayerView, ViewDanger, ViewTestimony } from '@share
 import { Modal, PixelButton } from '../ui/components';
 import { PixelCharacter } from '../pixel/PixelCharacter';
 import { evidenceIcon, npcLook } from './art/sprites';
+import { backend } from '../net';
 
 /* ── 증거 선택기 (제시용) ── */
 export function EvidencePicker({
@@ -106,7 +107,9 @@ export function ReportForm({
   const d = { ...r.draft, ...opt };
   const signedMe = r.signed.includes(view.me.seat);
   const signedPartner = r.signed.includes(view.partner.seat);
-  const complete = !!(d.culprit && d.motive && d.truth && d.keyEvidence.length);
+  const extraQs = r.extra ?? [];
+  const dx = { ...(r.draft.extra ?? {}), ...(opt.extra ?? {}) };
+  const complete = !!(d.culprit && d.motive && d.truth && d.keyEvidence.length) && extraQs.every((q) => dx[q.id]);
   const toggleKey = (id: string) => {
     const has = d.keyEvidence.includes(id);
     const next = has ? d.keyEvidence.filter((x) => x !== id) : [...d.keyEvidence, id].slice(-r.keyEvidence.pick);
@@ -145,8 +148,20 @@ export function ReportForm({
         </fieldset>
       ))}
 
+      {extraQs.map((q, i) => (
+        <fieldset key={q.id} className="report__q">
+          <legend>{i + 4}. {q.prompt}</legend>
+          {q.options.map((o) => (
+            <label key={o.id} className={`radio ${dx[q.id] === o.id ? 'on' : ''}`}>
+              <input type="radio" name={`x-${q.id}`} checked={dx[q.id] === o.id} onChange={() => { setOpt((x) => ({ ...x, extra: { ...(x.extra ?? {}), [q.id]: o.id } })); act({ type: 'reportEdit', field: q.id, value: o.id }); }} />
+              {o.text}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+
       <fieldset className="report__q">
-        <legend>4. {r.keyEvidence.prompt} <span className="dim">({d.keyEvidence.length}/{r.keyEvidence.pick} · 공동 보드·기록철의 증거)</span></legend>
+        <legend>{extraQs.length + 4}. {r.keyEvidence.prompt} <span className="dim">({d.keyEvidence.length}/{r.keyEvidence.pick} · 공동 보드·기록철의 증거)</span></legend>
         {view.board.length + view.archive.length === 0 && <p className="hint">공동 보드에 증거가 없습니다.</p>}
         <div className="chips">
           {[...view.board, ...view.archive].map((e) => (
@@ -184,6 +199,12 @@ export function ResultCard({ view, onHome }: { view: PlayerView; onHome: () => v
     ['범인', r.culprit, culpritName, r.reveal.culprit],
     ['동기', r.motive, optText('motive', d?.motive), r.reveal.motive],
     ['전말', r.truth, optText('truth', d?.truth), r.reveal.truth],
+    ...(view.report?.extra ?? []).map((q): [string, boolean, string, string] => [
+      q.prompt,
+      !!r.extra?.[q.id],
+      q.options.find((o) => o.id === d?.extra?.[q.id])?.text ?? '—',
+      r.reveal.extra?.[q.id] ?? '',
+    ]),
   ];
   return (
     <div className="result">
@@ -241,5 +262,38 @@ export function TimerChips({ timers, serverTime, onExpire }: { timers: PlayerVie
         );
       })}
     </div>
+  );
+}
+
+
+/* ── 증거 이미지 (가진 증거만 서버에서 따로 받아 옴) ── */
+const imageCache = new Map<string, string | null>();
+export function EvidenceImage({ room, card }: { room: import('@shared/player').RoomSnapshot | null; card: import('@shared/engine/types').EvidenceCard }) {
+  const key = `${room?.id}:${card.id}`;
+  const [src, setSrc] = useState<string | null | undefined>(imageCache.get(key));
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    if (!card.image || !room || imageCache.has(key)) return;
+    let alive = true;
+    void backend.evidenceImage(room, card.id).then((url) => {
+      imageCache.set(key, url);
+      if (alive) setSrc(url);
+    });
+    return () => { alive = false; };
+  }, [key, card.image, card.id, room]);
+  if (!card.image) return null;
+  if (src === undefined) return <div className="evidence-image evidence-image--loading" aria-busy="true">이미지를 불러오는 중…</div>;
+  if (src === null) return null; // 이미지 미준비 → 글 설명만
+  return (
+    <>
+      <button className="evidence-image" onClick={() => setZoom(true)} aria-label={`${card.name} 크게 보기`}>
+        <img src={src} alt={card.name} draggable={false} />
+      </button>
+      {zoom && (
+        <div className="evidence-zoom" role="dialog" aria-label={card.name} onClick={() => setZoom(false)}>
+          <img src={src} alt={card.name} draggable={false} />
+        </div>
+      )}
+    </>
   );
 }

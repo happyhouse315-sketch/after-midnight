@@ -9,6 +9,7 @@ const PALETTE: Record<string, string> = {
   O: '#0a0a0f', D: '#5a3d2b', d: '#3b281c', Y: '#d8d2c0', y: '#a8a290', M: '#8a8f9a',
   F: '#2a3a5e', f: '#1a2440', R: '#6b2430', B: '#25304b', G: '#3e5a3a', W: '#f2ecd6', g: '#c9a55a',
   K: '#2b2b30', k: '#4a4a52',
+  S: '#e6ecf2', s: '#a9b6c4', P: '#a8322e', C: '#d9a982',
 };
 
 export const OBJECT_SPRITES: Record<string, string[]> = {
@@ -97,6 +98,122 @@ export const OBJECT_SPRITES: Record<string, string[]> = {
     '..OOOOO.........', '..OKKKO.........', '..OKkKOOOOOOOOO.', '..OKkKODDDDDDDO.', '..OKkKOOOOOOOOO.',
     '..OKKKO.........', '..OOOOO.........', '................', '................', '................', '................',
   ],
+  // ── 산장 (EP.02)
+  table: [
+    '................', '................', '................', '................', '................',
+    '................', '..W.W.W.W.W.....', '.YYYYYYYYYYYYYY.', 'OOOOOOOOOOOOOOOO', 'ODDDDDDDDDDDDDDO',
+    'OddddddddddddddO', '.OdO........OdO.', '.OdO........OdO.', '.OdO........OdO.', '.OdO........OdO.',
+    '.OOO........OOO.',
+  ],
+  plate: [
+    '................', '................', '................', '................', '................',
+    '................', '................', '................', '......OOOO......', '.....OggggO.....',
+    '.....OgYYgO.....', '.....OggggO.....', '....OOOOOOOO....', '...OWWWWWWWWO...', '....OOOOOOOO....',
+    '................',
+  ],
+  clock: [
+    '................', '.....OOOOOO.....', '....OYYYYYYO....', '...OYYYOYYYYO...', '...OYYYOYYYYO...',
+    '...OYYYOOOYYO...', '...OYYYYYYYYO...', '....OYYYYYYO....', '.....OOOOOO.....', '.......Od.......',
+    '.......Od.......', '......OggO......', '......OggO......', '.......OO.......', '................',
+    '................',
+  ],
+  bin: [
+    '................', '................', '................', '................', '................',
+    '.....Y..Y.......', '....YyYYyY......', '..OOOOOOOOOO....', '..OMMMMMMMMO....', '...OkMkMkMO.....',
+    '...OkMkMkMO.....', '...OkMkMkMO.....', '...OkMkMkMO.....', '...OkMkMkMO.....', '...OOOOOOOO.....',
+    '................',
+  ],
+  keys: [
+    'OOOOOOOOOOOOOOOO', 'ODDDDDDDDDDDDDDO', 'OD.g..g..g..g.DO', 'OD.g..g..g..g.DO', 'OD.gg.gg.gg.gg.D',
+    'OD............DO', 'OD.g..g..g..KKDO', 'OD.g..g..g..KKDO', 'OD.gg.gg.gg.KKDO', 'OD............DO',
+    'ODDDDDDDDDDDDDDO', 'OOOOOOOOOOOOOOOO', '................', '................', '................',
+    '................',
+  ],
+  fireplace: [
+    'OOOOOOOOOOOOOOOO', 'OkKkKkKkKkKkKkKO', 'OKkKkKkKkKkKkKkO', 'OOOOOOOOOOOOOOOO', '.OkKO......OKkO.',
+    '.OKkO......OkKO.', '.OkKO......OKkO.', '.OKkO......OkKO.', '.OkKO......OKkO.', '.OKkO..R...OkKO.',
+    '.OkKO.RgR..OKkO.', '.OKkO.RgRR.OkKO.', '.OkKOdDdDdDOKkO.', '.OKkOOOOOOOOkKO.', 'OOOOOOOOOOOOOOOO',
+    '................',
+  ],
+  laptop: [
+    '................', '................', '................', '................', '................',
+    '................', '....OOOOOOOO....', '....OFfFfFFO....', '....OfFFfFfO....', '....OFfFFfFO....',
+    '....OOOOOOOO....', '...OMMMMMMMMO...', '..OMkMkMkMkMMO..', '.OOOOOOOOOOOOOO.', '................',
+    '................',
+  ],
+  frame: [
+    '................', '.OOOOOOOOOOOOOO.', '.OggggggggggggO.', '.OgOOOOOOOOOOgO.', '.OgOyyyyyyyyOgO.',
+    '.OgOyyyOOyyyOgO.', '.OgOyyOOOOyyOgO.', '.OgOyyyOOyyyOgO.', '.OgOyyOOOOyyOgO.', '.OgOyOOOOOOyOgO.',
+    '.OgOOOOOOOOOOgO.', '.OggggggggggggO.', '.OOOOOOOOOOOOOO.', '................', '................',
+    '................',
+  ],
+  glasses: [
+    '................', '................', '................', '................', '................',
+    '................', '................', '................', '..O.....O...O...', '..O.....O...O...',
+    '.OWO...OgO.OWO..', '.OWO...OgO.OWO..', '.OOO...OOO.OOO..', 'OOOOOOOOOOOOOOOO', 'ODDDDDDDDDDDDDDO',
+    '.Od..........dO.',
+  ],
+  window: [
+    'OOOOOOOOOOOOOOOO', 'OsssssssOsssssss', 'OsSssSssOssSsssO', 'OssSsssSOsssSssO', 'OsssssssOsssssSO',
+    'OSssssSsOsSsssss', 'OOOOOOOOOOOOOOOO', 'OsssSsssOssssSss', 'OssssssSOsSsssss', 'OsSssssssOsssSss',
+    'OSSSSSSSOSSSSSSO', 'OOOOOOOOOOOOOOOO', '.DDDDDDDDDDDDDD.', '................', '................',
+    '................',
+  ],
+  shoes: [
+    '................', '................', '................', '................', '................',
+    '................', '................', '................', '..OOOO....OOOO..', '.OKKKKO..OKKKKO.',
+    '.OKkKKO..OKkKKO.', 'OKKKKKO.OKKKKKO.', 'OKKKKKOOOKKKKKO.', 'OOOOOPO.OOOOOOO.', '................',
+    'DDDDDDDDDDDDDDDD',
+  ],
+  scarf: [
+    '................', 'DDDDDDDDDDDDDDDD', '.....OMO........', '....OMRMO.......', '....OMMMO.......',
+    '....OMRMO.......', '....OMMMO.......', '....OMRMO.......', '....OMMMO.......', '....OMRMO.......',
+    '....OMMMO.......', '....OMRMO.......', '....O.M.O.......', '.....M.M........', '................',
+    '................',
+  ],
+  boots: [
+    'OOOOOOOOOOOOOOOO', 'ODDDDDDDDDDDDDDO', 'O..OO..OO..OO..O', 'O..OO..OO..OO..O', 'O..OOO.OOO.OOO.O',
+    'OOOOOOOOOOOOOOOO', 'O..............O', 'O.OOO......Mk..O', 'O.OKO.....Mk...O', 'O.OKO....Mk....O',
+    'O.OKOO.........O', 'O.OOOO.........O', 'OOOOOOOOOOOOOOOO', '................', '................',
+    '................',
+  ],
+  post: [
+    '.......OO.......', '......OPPO......', '......OPPO......', 'OOOOOOOPPOOOOOOO', 'PPPPPPOPPOPPPPPP',
+    'OOOOOOOPPOOOOOOO', '......OPPO......', '......OPYO......', '......OYPO......', '......OPPO......',
+    '......OPPO......', '......OPPO......', '......OPPO......', '....SSOPPOSS....', '..SSSSPSSPSSSS..',
+    'SSSSSSSSSSSSSSSS',
+  ],
+  nail: [
+    '................', '................', '................', '................', 'PPPPPPPPPPPPPPPP',
+    'OOOOOOOOOOOOOOOO', '.......M........', '.......Mk.......', '.......kM.......', '.......M........',
+    '.......M........', '.......R........', '........M.......', '.......R........', '................',
+    '................',
+  ],
+  drag: [
+    '................', '................', '................', '................', '................',
+    '................', '................', '................', '................', '.s.s.s.s........',
+    '.sssssssssss....', '..sssssssssssss.', '...ssssssssssss.', '....sssssssss...', '................',
+    '................',
+  ],
+  person: [
+    '................', '................', '................', '................', '................',
+    '................', '................', '................', 'SSSSSSSSSSSSSSSS', 'SSSSSSSSSSSSSSSS',
+    '...OO...........', '..OCCO..........', '..OCCO..........', '...OO...........', '..ssss..........',
+    '.ssssss.........',
+  ],
+  camera: [
+    '................', '................', '................', '................', '................',
+    '.....OOO........', '..OOOOOOOOOOOO..', '..OKKKKKKKKKKO..', '..OKKOOOOKKWKO..', '..OKOkMMkOKKKO..',
+    '..OKOMOOMOKKKO..', '..OKOkMMkOKKKO..', '..OKKOOOOKKKKO..', '..OOOOOOOOOOOO..', '................',
+    '................',
+  ],
+  car: [
+    '................', '................', '................', '................', '................',
+    '....OOOOOOOO....', '...OBBBBBBBBO...', '..OBFfFFFFfFBO..', '.OBBBBBBBBBBBBO.', 'OBBBBBBBBBBBBBBO',
+    'OYBBBBBBBBBBBBYO', 'OMMMMMMMMMMMMMMO', 'OOOOOOOOOOOOOOOO', '.OKKO......OKKO.', '..OO........OO..',
+    '................',
+  ],
+
   // 모르는 키: 반짝이는 단서 표시
   default: [
     '................', '................', '................', '................', '................', '................',
@@ -127,6 +244,12 @@ export const NPC_LOOKS: Record<string, Appearance> = {
   kang: { hair: 'slick', hairColor: 4, skin: 0, coat: 'long', coatColor: 5, tieColor: 0, accessory: 'glasses' },
   yoon: { hair: 'long', hairColor: 0, skin: 0, coat: 'long', coatColor: 2, tieColor: 3, accessory: 'scarf' },
   lee: { hair: 'swept', hairColor: 1, skin: 1, coat: 'jacket', coatColor: 2, tieColor: 1, accessory: 'none' },
+  // EP.02
+  jaewon: { hair: 'slick', hairColor: 0, skin: 0, coat: 'long', coatColor: 1, tieColor: 4, accessory: 'none' },
+  sihwan: { hair: 'swept', hairColor: 5, skin: 1, coat: 'jacket', coatColor: 3, tieColor: 2, accessory: 'none' },
+  yerin: { hair: 'long', hairColor: 2, skin: 0, coat: 'jacket', coatColor: 4, tieColor: 0, accessory: 'hat' },
+  suyeon: { hair: 'long', hairColor: 1, skin: 1, coat: 'long', coatColor: 0, tieColor: 1, accessory: 'glasses' },
+  myeongsuk: { hair: 'short', hairColor: 4, skin: 2, coat: 'jacket', coatColor: 2, tieColor: 3, accessory: 'scarf' },
 };
 
 export function npcLook(key: string): Appearance {

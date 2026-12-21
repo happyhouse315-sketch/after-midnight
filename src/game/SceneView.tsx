@@ -23,6 +23,7 @@ export function SceneView({ view, me, partner, onObject, onNpc, children }: Prop
   const loc = view.location;
   const bgRef = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
+  const snowRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(Date.now());
   const skew = useRef(Date.now() - view.serverTime); // 서버-기기 시계 차이 보정
@@ -31,6 +32,10 @@ export function SceneView({ view, me, partner, onObject, onNpc, children }: Prop
   const blackout = blackoutUntil > now - skew.current;
   const flicker = loc.ambience.includes('flicker') || view.env.some((e) => e.fx === 'flicker');
   const rainy = loc.ambience.includes('rain') || loc.ambience.includes('heavyRain');
+  const envSnow = view.env.filter((e) => e.fx === 'snow' || e.fx === 'heavySnow');
+  const snow: 0 | 1 | 2 =
+    loc.ambience.includes('heavySnow') || envSnow.some((e) => e.fx === 'heavySnow') ? 2
+    : loc.ambience.includes('snow') || envSnow.length ? 1 : 0;
   const dark = loc.dark || blackout;
 
   useEffect(() => {
@@ -47,15 +52,44 @@ export function SceneView({ view, me, partner, onObject, onNpc, children }: Prop
   // 환경음
   useEffect(() => {
     const a = loc.ambience;
-    ambience.setRain(a.includes('heavyRain') ? 0.4 : a.includes('rain') ? 0.22 : a.includes('silence') ? 0.03 : 0.1);
+    // 눈 오는 밤은 빗소리 대신 낮은 바람 소리 정도만
+    ambience.setRain(a.includes('heavyRain') ? 0.4 : a.includes('rain') ? 0.22 : a.includes('silence') ? 0.03 : snow === 2 ? 0.08 : snow ? 0.04 : 0.1);
     ambience.setHum(flicker && !blackout);
-  }, [loc.id, flicker, blackout]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc.id, flicker, blackout, snow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 배경 (장소가 바뀔 때만)
   useEffect(() => {
     const c = bgRef.current?.getContext('2d');
     if (c) getBackground(loc.background).draw(c);
   }, [loc.background]);
+
+  // 눈 (야외는 화면 전체, 실내는 창문 안)
+  useEffect(() => {
+    const c = snowRef.current?.getContext('2d');
+    if (!c) return;
+    c.clearRect(0, 0, BW, BH);
+    const bg = getBackground(loc.background);
+    const area = bg.outdoor ? { x: 0, y: 0, w: BW, h: BH } : bg.window;
+    if (!snow || !area) return;
+    const n = Math.ceil((area.w * area.h) / (snow === 2 ? 45 : 110));
+    const flakes = Array.from({ length: n }, () => ({ x: Math.random() * area.w, y: Math.random() * area.h, v: 0.12 + Math.random() * (snow === 2 ? 0.35 : 0.2), p: Math.random() * 6.28, big: Math.random() < 0.15 }));
+    let raf = 0;
+    const loop = () => {
+      c.clearRect(0, 0, BW, BH);
+      for (const f of flakes) {
+        f.y += f.v;
+        f.p += 0.03;
+        const x = f.x + Math.sin(f.p) * 1.2 - (snow === 2 ? f.y * 0.15 : 0);
+        if (f.y > area.h) { f.y = 0; f.x = Math.random() * area.w; }
+        const px = Math.floor(((x % area.w) + area.w) % area.w);
+        c.fillStyle = f.big ? '#e8eef8' : '#b8c4d8';
+        c.fillRect(area.x + px, area.y + Math.floor(f.y), f.big ? 2 : 1, f.big ? 2 : 1);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [loc.background, snow]);
 
   // 비·번개 (창문이 있는 배경만)
   useEffect(() => {
@@ -114,6 +148,7 @@ export function SceneView({ view, me, partner, onObject, onNpc, children }: Prop
     >
       <canvas ref={bgRef} width={BW} height={BH} className="scene__layer" aria-hidden />
       <canvas ref={fxRef} width={BW} height={BH} className="scene__layer" aria-hidden />
+      <canvas ref={snowRef} width={BW} height={BH} className="scene__layer" aria-hidden />
 
       {loc.objects.map((o) => (
         <button

@@ -6,7 +6,7 @@ import { SceneView } from './SceneView';
 import { DialogBox } from './DialogBox';
 import { portraitFor } from './portraits';
 import { ChatPanel, EvidenceList, LogPanel, MapPanel } from './Panels';
-import { DangerBanner, EvidencePicker, ReportForm, ResultCard, TestimonyList, TimerChips } from './GameUI';
+import { DangerBanner, EvidenceImage, EvidencePicker, ReportForm, ResultCard, TestimonyList, TimerChips } from './GameUI';
 import { evidenceIcon } from './art/sprites';
 import { Modal, PixelButton, SoundToggle, Toast } from '../ui/components';
 import { NightScene } from '../fx/NightScene';
@@ -347,6 +347,7 @@ export function GameScreen() {
       <Modal open={!!evidence} onClose={() => setEvidence(null)} title={evidence?.name ?? ''}>
         {evidence && (
           <div className="evidence-detail">
+            <EvidenceImage room={g.room} card={evidence} />
             <span className="evidence-detail__icon" aria-hidden>{evidenceIcon(evidence.icon, evidence.category)}</span>
             <p>{evidence.description}</p>
             {evidence.details && <p className="dim">{evidence.details}</p>}

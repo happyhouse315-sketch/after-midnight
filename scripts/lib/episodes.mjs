@@ -146,6 +146,25 @@ export function checkEpisode(folder, ep) {
   if (!ep.report.motive.options.some((o) => o.id === s.motive)) errors.push(`solution.motive "${s.motive}" 이 선택지에 없습니다.`);
   if (!ep.report.truth.options.some((o) => o.id === s.truth)) errors.push(`solution.truth "${s.truth}" 이 선택지에 없습니다.`);
   s.keyEvidence.forEach((e) => need('evidence', e, 'solution.keyEvidence'));
+  const extraIds = new Set();
+  for (const q of ep.report.extra ?? []) {
+    if (['culprit', 'motive', 'truth', 'keyEvidence'].includes(q.id) || extraIds.has(q.id)) errors.push(`report.extra: 문항 id "${q.id}" 가 겹칩니다.`);
+    extraIds.add(q.id);
+    if (!q.options.some((o) => o.id === s.extra?.[q.id])) errors.push(`solution.extra.${q.id} 이 보고서 선택지에 없습니다.`);
+  }
+  for (const k of Object.keys(s.extra ?? {})) if (!extraIds.has(k)) errors.push(`solution.extra.${k}: 보고서에 없는 문항입니다.`);
+  const answerIds = new Set(['culprit', 'motive', 'truth', ...extraIds]);
+  const walkEnding = (c, path) => {
+    if (!c || typeof c !== 'object') return;
+    if ('correct' in c && !answerIds.has(c.correct)) errors.push(`${path}: 보고서에 없는 문항 "${c.correct}"`);
+    for (const x of c.all ?? []) walkEnding(x, path);
+    for (const x of c.any ?? []) walkEnding(x, path);
+  };
+  for (const e of ep.endings) {
+    walkEnding(e.when, `endings.${e.id}`);
+    for (const x of e.epilogue ?? []) { need('scene', x.scene, `endings.${e.id}.epilogue`); walkEnding(x.when, `endings.${e.id}.epilogue`); }
+  }
+  for (const e of ep.evidence) if (e.image && !findImage(folder, e.image)) warnings.push(`증거 "${e.id}" 의 이미지 파일(images/${e.image}.png 등)이 아직 없습니다. 글 설명만 보입니다.`);
 
   for (const [t, path] of timersUsed) if (!timersStarted.has(t)) errors.push(`${path}: 시작되지 않는 타이머 "${t}"`);
 
@@ -162,6 +181,16 @@ export function checkEpisode(folder, ep) {
   if (minEnding && JSON.stringify(minEnding.when) !== '{"score":{"gte":0}}') warnings.push(`가장 낮은 우선순위 엔딩("${minEnding.id}")을 { "score": { "gte": 0 } } 으로 두면 어떤 경우에도 엔딩이 정해집니다.`);
 
   return { errors, warnings };
+}
+
+/** 증거 이미지 — scenarios/<폴더>/images/<키>.(png|jpg|jpeg|webp) */
+export const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+export function findImage(folder, key) {
+  for (const ext of Object.keys(IMAGE_TYPES)) {
+    const f = join(SCENARIO_DIR, folder, 'images', `${key}.${ext}`);
+    if (existsSync(f)) return { file: f, mime: IMAGE_TYPES[ext] };
+  }
+  return null;
 }
 
 /** 공개 메타 — 클라이언트로 보내도 안전한 정보만 */
